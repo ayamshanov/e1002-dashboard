@@ -1,0 +1,25 @@
+{% include '_photo_head.html' %}
+<style>{% include '_chessfont.css' %}
+  .sq { width:55px; height:55px; position:relative; }
+  .sq.dark { background:#0f0; }
+  .pc { position:absolute; left:0; top:0; width:55px; text-align:center; font-family:"E1002 Chess"; font-size:54px; line-height:55px; }
+  .co { font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+</style>
+<body style="height:480px"><div class="screen" style="width:800px; height:480px; padding:10px 18px; display:flex; gap:24px">
+  <div style="display:grid; grid-template-columns:16px repeat(8,55px); grid-template-rows:repeat(8,55px) 18px; align-content:start; flex:none">
+    {% for row in board.rows %}<div class="co">{{ board.ranks[loop.index0] }}</div>
+      {% for c in row %}<div class="sq {{ 'dark' if c.dark }}" style="border-top:1px solid #000; border-left:1px solid #000">
+        {% if c.g %}<span class="pc" style="color:{{ '#000' if c.white else '#fff' }}; -webkit-text-stroke:{{ 5 if c.white else 3 }}px {{ '#000' if c.white else '#fff' }}">{{ c.g }}&#xFE0E;</span>
+        <span class="pc" style="color:{{ '#fff' if c.white else '#000' }}">{{ c.g }}&#xFE0E;</span>{% endif %}</div>{% endfor %}
+    {% endfor %}
+    <div></div>{% for f in board.files %}<div class="co">{{ f }}</div>{% endfor %}
+  </div>
+  <div style="flex:1; min-width:0; display:flex; flex-direction:column; padding:14px 0 6px">
+    <div style="font-size:15px; font-weight:800">{{ date_str }}</div>
+    <div style="font-size:34px; font-weight:800; margin-top:18px; line-height:1.15">{{ T.chess_title }}</div>
+    <div style="font-size:27px; font-weight:800; margin-top:30px">{{ T.chess_white if board.side == 'w' else T.chess_black }}</div>
+    <div class="red" style="font-size:23px; font-weight:800; margin-top:12px">{{ T.msg('chess_mate', n=mate) if mate else T.chess_best }}</div>
+    <div style="font-size:16px; font-weight:700; margin-top:26px">{{ T.msg('chess_rating', n=d.rating) }}</div>
+    <div style="font-size:13px; font-weight:700; margin-top:auto">lichess.org · {{ d.id }}</div>
+  </div>
+</div></body></html>

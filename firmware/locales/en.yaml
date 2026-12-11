@@ -1,0 +1,17 @@
+# English: the strings the firmware draws itself (everything else on screen is drawn by the server).
+# This file is the fallback language and must always be included (see "packages:" in e1002.yaml).
+substitutions:
+  en_no_wifi: "No Wi-Fi"                  # badge after a button press: Wi-Fi did not connect
+  en_no_server: "Server unreachable"      # badge after a button press: Wi-Fi is up, the server did not answer
+
+esphome:
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: 'locale_add("en", "${en_no_wifi}", "${en_no_server}");'
+
+# Badge font: the letters this language adds. Digits, space and punctuation are listed in e1002.yaml.
+# A character may appear in only one file (the build fails on duplicates), so list only what is not covered yet.
+font:
+  - id: !extend f_badge
+    glyphs: ["ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"]

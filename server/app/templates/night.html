@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  .card { border:3px solid #000; border-radius:8px; padding:4px 9px; }
+  .k { font-size:13px; font-weight:800; letter-spacing:.3px; }
+  .pl { display:flex; align-items:center; gap:7px; height:23px; }
+  .pl i { width:12px; height:12px; border-radius:50%; border:2px solid #000; flex:none; }
+  .pl b { font-size:17px; font-weight:800; }
+  .pl span { font-size:13px; font-weight:700; white-space:nowrap; }
+  .ev2 { display:flex; align-items:baseline; gap:7px; height:23px; white-space:nowrap; overflow:hidden; }
+  .ev2 .d { font-weight:800; font-size:15px; width:66px; flex:none; }
+  .ev2 .n { font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
+  .ev2 .z { font-size:12px; font-weight:700; margin-left:auto; flex:none; }
+</style>
+<div class="row" style="gap:16px; padding-top:6px; height:376px">
+  <div style="flex:0 0 {{ 372 }}px; height:372px">{{ sky.svg|safe }}</div>
+  <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:5px">
+    <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:800; height:19px; white-space:nowrap">
+      <span>★ {{ T.msg('sky_view', t=sky.view) }}</span>{% if sky.cloud is not none %}<span style="{{ 'color:#f00' if sky.cloud > 70 }}">{{ T.msg('sky_cloud', n=sky.cloud) }}</span>{% endif %}</div>
+    <div class="card" style="display:flex; gap:10px; align-items:center; height:62px">
+      <svg width="52" height="52" viewBox="0 0 56 56" style="flex:none">{{ sky.moon.icon|safe }}</svg>
+      <div style="min-width:0; line-height:1.2">
+        <div style="font-size:18px; font-weight:800; white-space:nowrap">{{ sky.moon.phase }} · {{ sky.moon.pct }}%</div>
+        <div style="font-size:13px; font-weight:700; white-space:nowrap">{% if sky.moon.rise %}{{ T.moon_rise }} {{ sky.moon.rise }}{% endif %}{% if sky.moon.rise and sky.moon.set %} · {% endif %}{% if sky.moon.set %}{{ T.moon_set }} {{ sky.moon.set }}{% endif %}</div>
+        <div style="font-size:13px; font-weight:700; white-space:nowrap">{{ sky.moon.const }}</div>
+      </div>
+    </div>
+    <div class="card" style="height:114px; padding-top:2px"><div class="k">{{ T.sky_planets }}</div>
+      {% for p in sky.planets %}
+      <div class="pl"><i style="background:{{ p.color }}"></i><b>{{ p.name }}</b><span>{{ p.const }} · {{ p.dir }}</span><span style="margin-left:auto">{{ p.when }}</span></div>
+      {% else %}<div class="pl"><span>{{ T.sky_no_planets }}</span></div>{% endfor %}
+    </div>
+    <div class="card" style="height:90px; padding-top:2px"><div class="k">{{ T.sky_events }}</div>
+      {% for e in sky.events[:3] %}
+      <div class="ev2"><span class="d">{{ e.date }}</span><span class="n">{{ e.title }}</span><span class="z">{{ e.note if e.note else (T.today if e.in_days == 0 else T.msg('in_days', n=e.in_days)) }}</span></div>
+      {% endfor %}
+    </div>
+    <div class="card" style="flex:1; min-height:0; overflow:hidden; padding-top:2px"><div class="k">{{ T.sky_fact }} · {{ sky.fact.subject }}</div>
+      <div style="font-size:13px; font-weight:700; line-height:1.22">{{ sky.fact.text }}</div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ lang }}"><head><meta charset="utf-8">
+<style>
+{% include '_fonts.css' %}
+  :root { --k:#000; --w:#fff; --r:#f00; --y:#ff0; --b:#00f; --g:#0a0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:800px; height:480px; overflow:hidden; background:var(--w); color:var(--k);
+    font-family:"E1002 Sans","DejaVu Sans",Arial,sans-serif; }
+  .screen { position:relative; width:800px; height:480px; padding:8px 18px 10px; display:flex; flex-direction:column; }
+  .tabs { display:flex; align-items:center; gap:4px; height:34px; }
+  .tab { flex:1 1 auto; justify-content:center; white-space:nowrap; height:30px; padding:0 5px; display:inline-flex; align-items:center; font-size:15px; font-weight:800;
+    border:3px solid var(--k); border-radius:8px; }
+  .tab.on { background:var(--k); color:#fff; }
+  .bat { margin-left:6px; display:flex; white-space:nowrap; flex:none; align-items:center; gap:6px; font-size:17px; font-weight:800; }
+  header .meta { margin-left:auto; font-size:16px; font-weight:700; }
+  header { display:flex; align-items:baseline; height:42px; margin-top:4px; border-bottom:4px solid var(--k); }
+  header h1 { font-size:28px; font-weight:800; }
+  .row { display:flex; gap:20px; flex:1; min-height:0; padding-top:10px; }
+  .badge { display:inline-flex; align-items:center; justify-content:center; min-width:62px; height:38px;
+    padding:0 8px; border-radius:8px; color:#fff; font-weight:800; font-size:25px; background:var(--k); }
+  .lc0 { background:var(--b); } .lc1 { background:var(--r); } .lc2 { background:var(--g); }
+  .bus { display:flex; align-items:center; gap:12px; height:52px; border-bottom:2px dotted var(--k); }
+  .bus .head { flex:1; font-size:20px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bus .t { font-size:30px; font-weight:800; width:84px; text-align:right; }
+  .bus .m { font-size:16px; font-weight:700; width:74px; text-align:right; }
+  .live { color:var(--g); } .late { color:var(--r); }
+  .muted { font-size:18px; font-weight:700; }
+  svg { display:block; }
+  .fw { position:absolute; right:6px; bottom:1px; font-size:11px; font-weight:700; white-space:nowrap; }
+</style></head>
+<body><div class="screen">
+<nav class="tabs">
+  {% for t in tabs %}<span class="tab {{ 'on' if t.active }}">{{ t.label }}</span>{% endfor %}
+  {% set bp = device.battery_pct if device and device.battery_pct is not none else none %}
+  {% set low = bp is not none and bp < 20 %}
+  <span class="bat" style="{{ 'background:#f00; color:#fff; border-radius:8px; padding:1px 7px;' if low }}">
+    <svg width="38" height="18" viewBox="0 0 38 18"><rect x="1.5" y="1.5" width="31" height="15" rx="3" fill="#fff" stroke="{{ '#fff' if low else '#000' }}" stroke-width="3"/>
+      <rect x="34" y="6" width="3" height="6" fill="{{ '#fff' if low else '#000' }}"/>
+      {% if bp is not none %}<rect x="4.5" y="4.5" width="{{ (bp / 100 * 25)|round|int }}" height="9" fill="{{ '#f00' if low else '#0a0' }}"/>{% endif %}</svg>
+    <span style="white-space:nowrap">{% if low %}! {% endif %}{{ bp|round|int if bp is not none else '—' }}{{ '%' if bp is not none }}</span>
+  </span>
+</nav>
+<header><h1>{{ date_str }}</h1>
+  <span class="meta">{{ T.upd }} {{ time_str }}</span></header>
+{% block body %}{% endblock %}
+{% if fw_label %}<span class="fw">{{ fw_label }}</span>{% endif %}
+</div></body></html>

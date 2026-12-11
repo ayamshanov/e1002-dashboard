@@ -1,0 +1,10 @@
+# Example only (CC0 / public domain). Put your own collection into $DATA_DIR/content.
+- id: met436535
+  url: https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg
+  credit: The Metropolitan Museum of Art · CC0
+- id: met39799
+  url: https://images.metmuseum.org/CRDImages/as/web-large/DP141042.jpg
+  credit: The Metropolitan Museum of Art · CC0
+- id: met55736
+  url: https://images.metmuseum.org/CRDImages/as/web-large/DP141053.jpg
+  credit: The Metropolitan Museum of Art · CC0

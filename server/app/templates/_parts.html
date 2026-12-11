@@ -1,0 +1,48 @@
+{% macro icon(kind, size=64) %}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+{% set cloud = '<path d="M18 46a10 10 0 0 1 1-19.9A14 14 0 0 1 46 24a11 11 0 0 1 2 22z" fill="#fff"/>' %}
+{% if kind == 'clear' %}
+  <circle cx="32" cy="32" r="13" fill="#ff0"/>
+  {% for a in range(0,360,45) %}<line x1="32" y1="9" x2="32" y2="3" transform="rotate({{a}} 32 32)"/>{% endfor %}
+{% elif kind == 'partly' %}
+  <circle cx="24" cy="22" r="10" fill="#ff0"/>
+  {% for a in range(0,360,60) %}<line x1="24" y1="5" x2="24" y2="1" transform="rotate({{a}} 24 22)"/>{% endfor %}
+  <g transform="translate(6 6)">{{ cloud|safe }}</g>
+{% elif kind == 'cloud' %}<g transform="translate(0 -2)">{{ cloud|safe }}</g>
+{% elif kind == 'fog' %}
+  <line x1="10" y1="22" x2="54" y2="22"/><line x1="14" y1="32" x2="58" y2="32"/><line x1="10" y1="42" x2="54" y2="42"/>
+{% elif kind == 'rain' %}
+  <g transform="translate(0 -6)">{{ cloud|safe }}</g>
+  <g stroke="#00f" stroke-width="4"><line x1="22" y1="46" x2="18" y2="56"/><line x1="34" y1="46" x2="30" y2="56"/><line x1="46" y1="46" x2="42" y2="56"/></g>
+{% elif kind == 'snow' %}
+  <g transform="translate(0 -6)">{{ cloud|safe }}</g>
+  <g stroke="#00f" stroke-width="3"><path d="M22 47v9M18 51.5h8M34 47v9M30 51.5h8M46 47v9M42 51.5h8"/></g>
+{% elif kind == 'storm' %}
+  <g transform="translate(0 -6)">{{ cloud|safe }}</g>
+  <polygon points="35,40 26,54 33,54 29,64 42,48 35,48" fill="#ff0"/>
+{% endif %}
+</svg>
+{% endmacro %}
+
+{% macro sun_icon(kind, size=70) %}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 70 70" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="1.5" y="1.5" width="67" height="67" rx="9" fill="#fff"/>
+  {% set cy = 40 if kind == 'rise' else 46 %}
+  <path d="M{{ 35-15 }} {{ cy }} A15 15 0 0 1 {{ 35+15 }} {{ cy }} Z" fill="#ff0"/>
+  {% for a in (-60,-30,0,30,60) %}<line x1="35" y1="{{ cy-21 }}" x2="35" y2="{{ cy-27 }}" transform="rotate({{ a }} 35 {{ cy }})"/>{% endfor %}
+  <line x1="8" y1="{{ cy }}" x2="62" y2="{{ cy }}" stroke-width="3.5"/>
+  {% if kind == 'rise' %}
+  <path d="M35 62 V50 M29 55 L35 49 L41 55" stroke="#f00" stroke-width="4"/>
+  {% else %}
+  <path d="M35 51 V63 M29 58 L35 64 L41 58" stroke="#00f" stroke-width="4"/>
+  {% endif %}
+</svg>
+{% endmacro %}
+
+{% macro wind_arrow(deg, size=14) %}
+<svg width="{{ size }}" height="{{ size }}" viewBox="-7 -7 14 14" style="transform:rotate({{ deg + 180 }}deg)"><path d="M0-6 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg>
+{% endmacro %}
+
+{% macro time_cell(b) %}
+<span class="{{ 'live' if b.live }}">{{ b.time }}</span>
+{% endmacro %}

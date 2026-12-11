@@ -1,0 +1,23 @@
+# Python
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data and secrets
+data/
+.env
+secrets.yaml
+
+# Firmware build output
+.esphome/
+firmware/*.bin
+
+# Personal photo-frame collections and photos: never part of the repository, uploaded to your own server
+private-content/
+
+# OS
+.DS_Store
+
+# Local Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,41 @@
+# Example only (CC0 / public domain texts). Put your own collection into $DATA_DIR/content (see README, "Evening photo frame").
+- id: article
+  level: A1
+  title: The definite article
+  rule: 'The article is attached to the end of the word: -ът/-а, -та, -то, -те.'
+  note: 'The full article -ът marks the subject only: «Градът е голям», but «Обичам града».'
+  examples:
+  - - град → градът
+    - the city
+  - - жена → жената
+    - the woman
+  - - море → морето
+    - the sea
+  - - книги → книгите
+    - the books
+- id: sum
+  level: A1
+  title: The verb «съм» — to be
+  rule: съм, си, е, сме, сте, са. The verb is never dropped.
+  note: 'A sentence cannot start with «съм»: say «Иван съм», not «Съм Иван».'
+  examples:
+  - - Аз съм Иван.
+    - I am Ivan.
+  - - Ти си тук.
+    - You are here.
+  - - Тя е лекар.
+    - She is a doctor.
+  - - Ние сме у дома.
+    - We are at home.
+- id: da
+  level: A1
+  title: There is no infinitive
+  rule: Use «да» plus a present-tense verb, which agrees with the subject.
+  note: Той иска да чете — Те искат да четат.
+  examples:
+  - - Искам да чета.
+    - I want to read.
+  - - Обичам да пътувам.
+    - I love travelling.
+  - - Започвам да разбирам.
+    - I'm starting to understand.

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_parts.html" import icon, wind_arrow %}
+{% block body %}
+{% if days %}
+<div style="display:grid; grid-template-columns:repeat(5,1fr); grid-auto-rows:1fr; gap:8px; flex:1; padding-top:10px; min-height:0">
+  {% for d in days %}
+  <div style="border:3px solid #000; border-radius:10px; display:flex; flex-direction:column; align-items:center; overflow:hidden; min-height:0">
+    <div style="width:100%; text-align:center; font-weight:800; font-size:17px; padding:2px 0; {{ 'background:#000; color:#fff;' if loop.first }}">
+      {{ T.weekdays_short[d.date.weekday()] }} {{ d.date.day }}.{{ '%02d'|format(d.date.month) }}</div>
+    <div style="flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; min-height:0; padding:3px 0">
+      {{ icon(d.kind, 46) }}
+      <div style="font-size:24px; font-weight:800; line-height:1"><span style="color:#f00">{{ U.t(d.tmax) }}</span>
+        <span style="color:#00f; font-size:19px">{{ U.t(d.tmin) }}</span></div>
+      <div style="{{ d.wcss }} display:flex; align-items:center; justify-content:center; gap:3px; border-radius:4px; padding:0 6px; font-size:14px; font-weight:700; white-space:nowrap">
+        {{ wind_arrow(d.wdir, 14) if d.wdir is not none }}{% if d.widx is not none %}{{ T.compass[d.widx] }} {% endif %}{{ U.w(d.wind) }}{% if d.gust - d.wind >= 3 %}–{{ U.w(d.gust) }}{% endif %} {{ U.wu }}</div>
+      <div style="color:#00f; font-size:14px; font-weight:700; white-space:nowrap">{% if d.snow >= 0.1 %}{{ T.snow }} {{ d.snow|round(1) }} {{ U.cm }}{% elif d.mm >= 0.1 %}{{ d.mm|round(1) }} {{ U.mm }} · {{ d.prob }}%{% else %}{{ T.no_precip }}{% endif %}</div>
+      {% set a = air_daily.get(d.date) %}
+      <div style="display:flex; align-items:center; justify-content:center; gap:4px; height:20px; font-size:14px; font-weight:700; white-space:nowrap">{% if a %}<span style="{{ a.level.css }} padding:0 4px; border-radius:4px">PM2.5 {{ a.pm25|round|int }}</span>{% endif %}{% if d.uv >= 3 %}{{ ' · ' if a }}{{ T.uv }} {{ d.uv|round|int }}{% endif %}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}<div class="muted" style="padding-top:20px">{{ T.no_weather }}</div>{% endif %}
+{% endblock %}

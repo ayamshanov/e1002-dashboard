@@ -1,0 +1,16 @@
+# Russian: the strings the firmware draws itself (everything else on screen is drawn by the server).
+substitutions:
+  ru_no_wifi: "Нет Wi-Fi"                 # badge after a button press: Wi-Fi did not connect
+  ru_no_server: "Нет связи с сервисом"    # badge after a button press: Wi-Fi is up, the server did not answer
+
+esphome:
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: 'locale_add("ru", "${ru_no_wifi}", "${ru_no_server}");'
+
+# Badge font: the letters this language adds (Latin letters come from en.yaml, digits and punctuation from e1002.yaml).
+# A character may appear in only one file (the build fails on duplicates), so list only what is not covered yet.
+font:
+  - id: !extend f_badge
+    glyphs: ["АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"]

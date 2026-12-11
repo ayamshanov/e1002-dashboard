@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="padding-top:6px">
+  <div style="display:flex; align-items:center; height:64px; gap:22px">
+    {% if indoor %}
+    <div style="line-height:1">
+      <span style="font-size:48px; font-weight:800; color:#f00">{{ U.t1(indoor.t) }}</span>
+      <span style="font-size:48px; font-weight:800; color:#00f; margin-left:10px">{{ indoor.h|round|int }}%</span>
+      <div style="font-size:15px; font-weight:700; margin-top:4px">{{ T.msg('sensor_age', n=indoor.age_min) }}</div>
+    </div>
+    {% else %}<div class="muted">{{ T.no_sensor }}</div>{% endif %}
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      {% if bat %}
+      <div style="text-align:right; line-height:1.25">
+        <div style="font-size:26px; font-weight:800">{{ bat.pct|round|int }}%{% if bat.v %} <span style="font-size:18px">{{ bat.v|round(2) }} V</span>{% endif %}</div>
+        <div style="font-size:15px; font-weight:700">
+          {% if bat.days_left %}≈{{ bat.days_left|round|int }} {{ T.days }} · {{ bat.rate_pct_per_day }} {{ T.per_day }}{% else %}{{ T.bat_wait }}{% endif %}</div>
+      </div>
+      <svg width="64" height="32" viewBox="0 0 64 32">
+        <rect x="2" y="2" width="54" height="28" rx="4" fill="#fff" stroke="#000" stroke-width="3"/>
+        <rect x="58" y="10" width="5" height="12" fill="#000"/>
+        <rect x="6" y="6" width="{{ (bat.pct / 100 * 46)|round|int }}" height="20" fill="{{ '#f00' if bat.pct < 20 else '#0a0' }}"/>
+      </svg>
+      {% else %}<div class="muted">{{ T.bat_none }}</div>{% endif %}
+    </div>
+  </div>
+  <div style="margin-top:4px">{{ chart|safe }}</div>
+</div>
+{% endblock %}

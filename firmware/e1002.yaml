@@ -1,0 +1,676 @@
+# Seeed reTerminal E1002 dashboard firmware.
+#
+# Life cycle: wake up (timer every 15 min or any of the 3 buttons) → sample SHT4x + battery → store in RTC memory →
+# Wi-Fi only when needed: upload the stored samples, refresh the cache of all tabs, draw the screen → deep sleep.
+# Buttons, left to right: white (←), white (→), green (refresh data).
+#
+# sleep_enabled: "false" is debug mode: never sleep (USB logs, buttons work).
+packages:
+  config: !include config.yaml     # all user-tunable firmware variables
+  # Languages compiled in; the server picks one at run time (X-Language header). en is the fallback and is required.
+  # To add a language: create locales/<code>.yaml (copy en.yaml) and add one line here.
+  locale_en: !include locales/en.yaml
+  locale_ru: !include locales/ru.yaml
+
+esphome:
+  name: ${device_name}
+  includes: [e1002.h]
+  build_flags:                  # (platformio_options.build_flags is deprecated, removed in ESPHome 2026.12)
+    - -DCFG_SAMPLE_PERIOD_S=${sample_period_s}
+    - -DCFG_UPLOAD_MIN_SAMPLES=${upload_min_samples}
+  on_boot:
+    - priority: 600
+      then:
+        - output.turn_on: battery_enable        # the battery ADC reads nothing without this
+        - pcf8563.read_time: rtc_time           # accurate time from the RTC
+    - priority: -100
+      then:
+        - if:
+            # After an OTA update the ESP does a software reset, and after that the panel was left showing coloured noise
+            # (waking from sleep or a hardware reset is fine). So sleep for 2 s, and everything continues like a normal
+            # wake-up (RTC memory intact, g_next_screen=0 → sync and redraw).
+            # IMPORTANT: only after safe_mode.boot_is_good_after, otherwise the bootloader rolls the firmware back.
+            condition:
+              lambda: 'return ${sleep_enabled} && esp_reset_reason() == ESP_RST_SW;'
+            then:
+              - logger.log: "software reset (after OTA): restarting via deep sleep"
+              - delay: 4s
+              - lambda: |-
+                  esp_sleep_enable_timer_wakeup(2 * 1000000ULL);
+                  esp_deep_sleep_start();
+            else:
+              - script.execute: cycle
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB   # 32 MB physically, but ESPHome treats >16 MB as experimental
+  partitions: partitions.csv   # the cache partition (512 KB) holds the tab cache
+  framework:
+    type: arduino
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: ${log_level}
+  hardware_uart: UART0      # the CH340 USB bridge is wired to UART0, not to the S3's native USB
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  enable_on_boot: false     # Wi-Fi is enabled only when needed (saves battery)
+
+ota:
+  - platform: esphome          # push update over Wi-Fi: debug mode only (sleep_enabled: false)
+    password: !secret api_token # without a password anyone on the LAN could flash the device in debug mode
+  - platform: http_request      # over-the-air update: the device pulls the image from the server itself
+
+safe_mode:
+  boot_is_good_after: 1s    # short sleep cycles must not pile up as "failed boots"
+
+http_request:
+  verify_ssl: true
+  timeout: ${http_timeout}
+  watchdog_timeout: 40s
+
+time:
+  - platform: pcf8563
+    id: rtc_time
+    update_interval: never
+  - platform: sntp
+    id: sntp_time
+    timezone: Europe/Sofia
+    on_time_sync:
+      then:
+        - lambda: 'g_time_ok = 1;'
+        - pcf8563.write_time: rtc_time          # keep the accurate UTC time in the RTC chip
+
+deep_sleep:
+  id: deep_sleep_1
+  esp32_ext1_wakeup:
+    pins:
+      - {number: GPIO3, allow_other_uses: true, ignore_strapping_warning: true}
+      - {number: GPIO4, allow_other_uses: true}
+      - {number: GPIO5, allow_other_uses: true}
+    mode: ANY_LOW
+
+# ---------- screen ----------
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO9
+
+font:                                            # only for the "no network" badge: the server draws everything else
+  - file: "gfonts://Noto+Sans@700"
+    id: f_badge
+    size: 19
+    # Digits, space and punctuation shared by all languages; each locales/*.yaml appends its own letters.
+    glyphs: [" !%()+,-./0123456789:;?·«»—"]
+
+display:
+  - platform: epaper_spi
+    id: epaper
+    model: Seeed-reTerminal-E1002
+    update_interval: never
+    lambda: |-
+      frame_draw(it);
+      if (id(net_error)) {                       // red badge at the bottom left, over the previous frame
+        char t[16]; time_t n = ::time(nullptr); struct tm tm_; localtime_r(&n, &tm_); strftime(t, sizeof t, "%H:%M", &tm_);
+        const Locale &loc = locale_get(id(lang));
+        it.filled_rectangle(0, 450, 420, 30, esphome::Color(255, 0, 0));
+        it.printf(10, 465, id(f_badge), esphome::Color(255, 255, 255), esphome::display::TextAlign::CENTER_LEFT, "%s · %s",
+                  id(net_error) == 1 ? loc.no_wifi : loc.no_server, t);
+      }
+
+# ---------- sensors ----------
+i2c:
+  sda: GPIO19
+  scl: GPIO20
+
+sensor:
+  - platform: sht4x
+    id: sht
+    temperature: {name: "Temperature", id: temp}
+    humidity: {name: "Humidity", id: hum}
+    update_interval: never
+
+  - platform: adc
+    pin: GPIO1
+    id: battery_voltage
+    name: "Battery voltage"
+    attenuation: 12db
+    update_interval: never
+    filters:
+      - multiply: ${battery_divider}     # voltage divider
+
+output:
+  - platform: gpio
+    pin: GPIO21
+    id: battery_enable
+  - platform: ledc
+    pin: GPIO45
+    id: buzzer
+    frequency: ${beep_freq}
+
+rtttl:                                  # daily alarm melody (time set on the server, see the alarm setting)
+  id: alarm_player
+  output: buzzer
+  gain: ${alarm_gain}
+
+globals:
+  - {id: want_page, type: int, initial_value: '0'}
+  - {id: synced, type: bool, initial_value: 'false'}      # cache refreshed during this wake
+  - {id: net_error, type: int, initial_value: '0'}        # 0 = none, 1 = no Wi-Fi, 2 = server unreachable (badge on screen)
+  - {id: photo_ok, type: bool, initial_value: 'false'}    # photo frame image received
+  - {id: wake_btn, type: int, initial_value: '0'}          # 0 = not a button, 1 = ←, 2 = →, 3 = green
+  # Buttons count only after the wake-up is planned. During setup each button sensor publishes its initial state, and the
+  # press that woke the device would count twice; every later press counts, even a quick second press right after waking.
+  - {id: btn_ready, type: bool, initial_value: 'false'}
+  - {id: alarm_now, type: bool, initial_value: 'false'}   # the server says this scheduled wake is the alarm: play the melody
+  - {id: do_sync, type: bool, initial_value: 'false'}      # refresh the cache of all tabs
+  - {id: do_screen, type: bool, initial_value: 'false'}    # draw a tab on the screen
+  - {id: sent_count, type: int, initial_value: '0'}
+  - {id: user_req, type: bool, initial_value: 'false'}     # a button was pressed: redraw the screen in any case
+  - {id: fw_sha, type: std::string, initial_value: '""'}      # build-id of the firmware the server offers
+  - {id: fw_md5, type: std::string, initial_value: '""'}
+  - {id: net_ok, type: bool, initial_value: 'true'}       # false after the first network error: skip the remaining requests
+  - {id: sleep_s, type: int, initial_value: '900'}
+  - {id: wake_reason, type: std::string, initial_value: '"timer"'}
+  # Display language: lang_pack() of the server's X-Language header, kept in flash across power cuts.
+  # 0 (never synced) or a code without a compiled locale shows English. Written only when it changes.
+  - {id: lang, type: uint32_t, restore_value: true, initial_value: '0'}
+
+script:
+  # ---------- beeps: N short quiet beeps = tab number ----------
+  - id: beep_n
+    mode: restart
+    parameters: {n: int}
+    then:
+      - if:
+          condition:
+            lambda: 'return ${beep_enabled};'
+          then:
+            - repeat:
+                count: !lambda 'return n;'
+                then:
+                  - output.set_level:
+                      id: buzzer
+                      level: ${beep_level}
+                  - delay: 40ms
+                  - output.turn_off: buzzer
+                  - delay: 80ms
+
+  - id: beep_refresh        # green: one longer beep
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: 'return ${beep_enabled};'
+          then:
+            - output.set_level:
+                id: buzzer
+                level: ${beep_level}
+            - delay: 180ms
+            - output.turn_off: buzzer
+
+  - id: beep_error          # refresh failed: two long beeps
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: 'return ${beep_enabled};'
+          then:
+            - repeat:
+                count: 2
+                then:
+                  - output.set_level:
+                      id: buzzer
+                      level: ${beep_level}
+                  - delay: 450ms
+                  - output.turn_off: buzzer
+                  - delay: 200ms
+
+  # low battery: three warning beeps (only after a button press)
+  - id: beep_low
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: 'return ${beep_enabled};'
+          then:
+            - delay: 600ms
+            - repeat:
+                count: 3
+                then:
+                  - output.set_level:
+                      id: buzzer
+                      level: ${beep_level}
+                  - delay: 110ms
+                  - output.turn_off: buzzer
+                  - delay: 90ms
+
+  # ---------- over-the-air firmware update ----------
+  - id: ota_update
+    mode: single
+    then:
+      - logger.log:
+          format: "OTA: server offers build %s, running %s: downloading"
+          args: ['id(fw_sha).c_str()', 'my_build_id().c_str()']
+      - if:
+          condition:
+            lambda: 'return ${beep_enabled};'
+          then:
+            - output.set_level:
+                id: buzzer
+                level: ${beep_level}
+            - delay: 300ms
+            - output.turn_off: buzzer
+      - lambda: 'g_next_screen = 0;'                # after the reboot, sync and redraw right away
+      - ota.http_request.flash:
+          md5: !lambda 'return id(fw_md5);'
+          url: ${base_url}/firmware.bin
+          username: device                            # the token goes in the Authorization header, not in the URL (URLs end up in logs)
+          password: !secret api_token
+      - logger.log: "OTA: failed (staying on the current firmware)"
+      - if:                                       # put the previous picture back
+          condition:
+            lambda: 'return cache_valid() && cache_load(g_page);'
+          then:
+            - component.update: epaper
+            - delay: 3s
+            - wait_until:
+                condition:
+                  lambda: 'return !id(epaper).is_updating();'
+                timeout: 120s
+
+  # ---------- sample: SHT4x + battery voltage → RTC buffer ----------
+  - id: take_sample
+    mode: single
+    then:
+      - delay: 150ms                       # battery ADC settles after the divider is switched on
+      - component.update: sht
+      - wait_until:
+          condition:
+            lambda: 'return !std::isnan(id(temp).state) && !std::isnan(id(hum).state);'
+          timeout: 1s
+      - component.update: battery_voltage
+      - wait_until:
+          condition:
+            lambda: 'return !std::isnan(id(battery_voltage).state);'
+          timeout: 500ms
+      - lambda: |-
+          add_sample(id(temp).state, id(hum).state, id(battery_voltage).state);
+          ESP_LOGI("sample", "t=%.2f h=%.1f v=%.3f, buffered %d", id(temp).state, id(hum).state,
+                   id(battery_voltage).state, (int) g_count);
+
+  # ---------- Wi-Fi and time ----------
+  - id: ensure_net
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return !esphome::wifi::global_wifi_component->is_connected();'
+          then:
+            - wifi.enable:
+            - wait_until:
+                condition:
+                  wifi.connected:
+                timeout: ${wifi_timeout}
+      - if:
+          condition:
+            lambda: 'return esphome::wifi::global_wifi_component->is_connected() && !g_time_ok;'
+          then:
+            - wait_until:
+                condition:
+                  lambda: 'return g_time_ok != 0;'
+                timeout: 10s
+
+  # ---------- upload stored samples. The buffer is cleared only after an ok:true reply ----------
+  - id: upload
+    mode: single
+    then:
+      - lambda: |-
+          id(sent_count) = g_count;
+          g_last_try = now_s();
+      - http_request.post:
+          url: ${base_url}/api/telemetry
+          request_headers:
+            Content-Type: application/json
+            X-Token: !secret api_token
+          body: !lambda 'return build_telemetry("${device_name}", id(wake_reason));'
+          capture_response: true
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code == 200 && body.find("\"ok\":true") != std::string::npos) {
+                    int n = id(sent_count);
+                    if (n >= g_count) g_count = 0;
+                    else { memmove(&g_buf[0], &g_buf[n], sizeof(Sample) * (g_count - n)); g_count -= n; }
+                    g_fail = 0;
+                    ESP_LOGI("upload", "uploaded %d samples, %d left", n, (int) g_count);
+                  } else {
+                    net_failed();
+                    ESP_LOGW("upload", "server replied %d: samples kept", response->status_code);
+                  }
+          on_error:
+            then:
+              - lambda: |-
+                  net_failed();
+                  id(net_ok) = false;
+                  ESP_LOGW("upload", "no connection: samples kept (%d), will retry later", (int) g_count);
+
+  # ---------- cache of all tabs in one request ----------
+  - id: sync_frames
+    mode: single
+    then:
+      - lambda: 'g_sync_t0 = now_s();'
+      - http_request.get:
+          url: !lambda |-
+            std::string u = "${base_url}/frames.bin?device=${device_name}&wake=" + id(wake_reason) + "&fw=" + my_build_id() ;
+            if (!std::isnan(id(battery_voltage).state)) u += "&bv=" + esphome::to_string(id(battery_voltage).state);
+            return u;
+          request_headers:
+            X-Token: !secret api_token             # without a token the server returns anonymous frames (no home data)
+          collect_headers: [x-next-wake, x-home-page, x-photo, x-firmware-sha, x-firmware-md5, x-language, x-alarm]
+          on_response:
+            then:
+              - lambda: |-
+                  if (cache_sync_stream(response)) {
+                    id(do_sync) = false;
+                    id(synced) = true;
+                    g_fail = 0;
+                    g_cache_time = now_s();
+                    std::string nw = response->get_response_header("X-Next-Wake");
+                    uint32_t s = nw.empty() ? 0 : (uint32_t) atoi(nw.c_str());
+                    g_next_screen = s ? g_sync_t0 + s : 0;           // X-Next-Wake counts from the start of the request
+                    std::string hp = response->get_response_header("X-Home-Page");
+                    g_home = hp.empty() ? 0 : (uint8_t) atoi(hp.c_str());
+                    std::string ph = response->get_response_header("X-Photo");
+                    g_photo_until = ph.empty() ? 0 : g_sync_t0 + (uint32_t) atoi(ph.c_str());
+                    id(alarm_now) = response->get_response_header("X-Alarm") == "1";   // this is the alarm wake
+                    id(fw_sha) = response->get_response_header("X-Firmware-Sha");
+                    id(fw_md5) = response->get_response_header("X-Firmware-Md5");
+                    std::string lg = response->get_response_header("X-Language");
+                    uint32_t lc = lang_pack(lg);
+                    if (lc && lc != id(lang)) {                      // no header (older server) keeps the stored language
+                      id(lang) = lc;
+                      ESP_LOGI("sync", "display language: %s", lg.c_str());
+                    }
+                    ESP_LOGI("sync", "cache updated, next scheduled refresh in %u s", (unsigned) s);
+                  } else {
+                    net_failed();
+                    ESP_LOGE("sync", "cache update failed");
+                  }
+          on_error:
+            then:
+              - lambda: |-
+                  net_failed();
+                  id(net_ok) = false;
+              - logger.log: "No connection: cache not updated"
+
+  # ---------- evening photo frame image ----------
+  - id: fetch_photo
+    mode: single
+    then:
+      - lambda: 'id(photo_ok) = false;'
+      - http_request.get:
+          url: ${base_url}/photo.bin
+          request_headers:
+            X-Token: !secret api_token
+          on_response:
+            then:
+              - lambda: 'id(photo_ok) = photo_read(response);'
+          on_error:
+            then:
+              - logger.log: "Photo frame: download failed"
+
+  # ---------- show want_page (refreshing the cache first if needed) ----------
+  - id: apply
+    mode: restart
+    then:
+      - delay: ${debounce}              # debounce: several presses in a row = one redraw
+      - wait_until:
+          condition:
+            lambda: 'return !id(epaper).is_updating();'
+          timeout: 120s
+      - lambda: 'id(synced) = false; id(net_error) = 0;'
+      - if:
+          condition:
+            lambda: 'return id(do_sync) || !cache_fresh_for(id(want_page));'
+          then:
+            - script.execute: ensure_net
+            - script.wait: ensure_net
+            - if:
+                condition:
+                  lambda: 'return esphome::wifi::global_wifi_component->is_connected() && id(net_ok) && g_count > 0;'
+                then:
+                  - script.execute: upload
+                  - script.wait: upload
+            - if:
+                condition:
+                  lambda: 'return esphome::wifi::global_wifi_component->is_connected() && id(net_ok);'
+                then:
+                  - script.execute: sync_frames
+                  - script.wait: sync_frames
+                  - if:                              # one quick retry: the first request has warmed up the server
+                      condition:
+                        lambda: 'return id(do_sync) && esphome::wifi::global_wifi_component->is_connected();'
+                      then:
+                        - delay: 3s
+                        - script.execute: sync_frames
+                        - script.wait: sync_frames
+            - if:                                    # button pressed but the refresh failed: say so with a beep and a badge
+                condition:
+                  lambda: 'return id(user_req) && !id(synced);'
+                then:
+                  - lambda: |-
+                      id(net_error) = esphome::wifi::global_wifi_component->is_connected() ? 2 : 1;
+                      ESP_LOGW("net", "button: refresh failed (%s)", id(net_error) == 1 ? "no Wi-Fi" : "server unreachable");
+                  - script.execute: beep_error
+      - lambda: 'if (!id(user_req) && !id(do_sync) && g_home < PAGE_COUNT) id(want_page) = g_home;'   # scheduled refresh: tab chosen by time of day
+      - if:                                       # evening scheduled refresh: photo frame instead of a tab (once per evening)
+          condition:
+            lambda: 'return !id(user_req) && !id(do_sync) && photo_due() && !g_photo_on;'
+          then:
+            - script.execute: fetch_photo
+            - script.wait: fetch_photo
+            - if:
+                condition:
+                  lambda: 'return id(photo_ok);'
+                then:
+                  - lambda: 'g_photo_on = 1;'
+                  - logger.log: "Showing the photo frame (screen refresh takes 15-30 s)"
+                  - component.update: epaper
+      - if:
+          condition:
+            lambda: 'return (id(user_req) || !id(do_sync)) && !(!id(user_req) && g_photo_on && photo_due()) && cache_valid() && cache_load(id(want_page));'
+          then:
+            - lambda: 'g_page = id(want_page); g_photo_on = 0;'
+            - logger.log:
+                format: "Showing tab %d (screen refresh takes 15-30 s)"
+                args: ['id(want_page)']
+            - component.update: epaper
+          else:
+            - logger.log: "No new data: screen not redrawn (spares the e-ink panel and battery)"
+      - if:                                       # daily alarm: the melody right after the new screen is drawn
+          condition:
+            lambda: 'return id(alarm_now);'
+          then:
+            - lambda: 'id(alarm_now) = false;'
+            - delay: 1s                        # let the panel driver start, then wait for the refresh to finish
+            - wait_until:
+                condition:
+                  lambda: 'return !id(epaper).is_updating();'
+                timeout: 120s
+            - logger.log: "Alarm: playing the melody"
+            - rtttl.play:
+                id: alarm_player
+                rtttl: "${alarm_melody}"
+            - wait_until:
+                condition:
+                  lambda: 'return !id(alarm_player).is_playing();'
+                timeout: 30s
+            - output.ledc.set_frequency:       # the melody changed the buzzer frequency; restore it for the beeps
+                id: buzzer
+                frequency: ${beep_freq}
+      - if:                                       # firmware update after the frame is drawn, so the screen does not wait
+          condition:
+            lambda: 'return ${ota_enabled} && ota_wanted(id(fw_sha), id(fw_md5), id(battery_voltage).state, ${ota_min_v});'
+          then:
+            - delay: 3s                        # let the panel driver start (otherwise is_updating() is still false and OTA cuts the transfer → noise)
+            - wait_until:
+                condition:
+                  lambda: 'return !id(epaper).is_updating();'
+                timeout: 120s
+            - logger.log: "OTA: screen drawn, starting the update"
+            - script.execute: ota_update
+            - script.wait: ota_update
+      - script.execute: go_sleep
+
+  # ---------- sleep: after a pause for more presses and after the screen refresh finishes ----------
+  - id: go_sleep
+    mode: restart
+    then:
+      - delay: ${linger}
+      - wait_until:
+          condition:
+            lambda: 'return !id(epaper).is_updating() && !id(apply).is_running();'
+          timeout: 180s
+      - lambda: |-
+          id(sleep_s) = compute_sleep_s();
+          ESP_LOGI("sleep", "sleeping %d s (%d samples buffered, scheduled refresh %u)", id(sleep_s), (int) g_count, (unsigned) g_next_screen);
+      - if:
+          condition:
+            lambda: 'return ${sleep_enabled};'
+          then:
+            - lambda: 'arm_buttons();'
+            - deep_sleep.enter:
+                id: deep_sleep_1
+                sleep_duration: !lambda 'return (uint32_t) id(sleep_s) * 1000;'
+          else:
+            - logger.log: "Debug mode: not sleeping"
+
+  # ---------- main wake cycle ----------
+  - id: cycle
+    mode: single
+    then:
+      - lambda: |-
+          g_boots++;
+          id(wake_btn) = wake_button();
+          auto cause = esp_sleep_get_wakeup_cause();
+          id(wake_reason) = id(wake_btn) ? "button" + std::to_string(id(wake_btn)) : (cause == ESP_SLEEP_WAKEUP_TIMER ? "timer" : "boot");
+          id(want_page) = g_page;
+          if (id(wake_btn) == 1) id(want_page) = (g_page + PAGE_COUNT - 1) % PAGE_COUNT;
+          if (id(wake_btn) == 2) id(want_page) = (g_page + 1) % PAGE_COUNT;
+          if (id(wake_btn) != 0 && photo_dismiss()) id(want_page) = 0;       // a button dismisses the photo frame: go Home
+          ESP_LOGI("wake", "reason=%s, tab=%d, buffered samples=%d, build=%s", id(wake_reason).c_str(), id(want_page), (int) g_count, my_build_id().c_str());
+          id(btn_ready) = true;
+      - if:                                     # feedback for the press right after waking
+          condition:
+            lambda: 'return id(wake_btn) == 1 || id(wake_btn) == 2;'
+          then:
+            - script.execute:
+                id: beep_n
+                n: !lambda 'return id(want_page) + 1;'
+          else:
+            - if:
+                condition:
+                  lambda: 'return id(wake_btn) == 3;'
+                then:
+                  - script.execute: beep_refresh
+      - if:                                     # time not confirmed (after power-up) → Wi-Fi and SNTP
+          condition:
+            lambda: 'return !g_time_ok;'
+          then:
+            - script.execute: ensure_net
+            - script.wait: ensure_net
+      - script.execute: take_sample
+      - script.wait: take_sample
+      - if:
+          condition:
+            lambda: 'return id(wake_btn) != 0 && !std::isnan(id(battery_voltage).state) && id(battery_voltage).state < ${low_battery_v};'
+          then:
+            - script.execute: beep_low
+      - lambda: |-
+          uint32_t now = now_s();
+          bool sched = g_next_screen == 0 || now + 60 >= g_next_screen;      // scheduled refresh is due
+          bool btn = id(wake_btn) != 0;
+          if (sched && !btn) id(want_page) = 0;                              // scheduled refreshes show Home
+          id(user_req) = btn;
+          id(do_sync) = (btn ? (id(wake_btn) == 3) : false) || ((sched || !cache_valid()) && net_due());
+          id(do_screen) = btn || id(do_sync);                                // no scheduled redraw without a sync attempt
+          ESP_LOGI("plan", "sched=%d sync=%d screen=%d upload_due=%d", sched, id(do_sync), id(do_screen), upload_due());
+      - if:                                     # woke slightly before the scheduled moment (e.g. 23:59:5x): wait,
+          condition:                            # so the server draws the new data, including the new date
+            lambda: 'return id(wake_btn) == 0 && id(do_sync) && g_next_screen > now_s() && g_next_screen - now_s() <= 90;'
+          then:
+            - delay: !lambda 'return (uint32_t) (g_next_screen - now_s() + 1) * 1000;'
+      - if:
+          condition:
+            lambda: 'return id(do_screen);'
+          then:
+            - script.execute: apply                 # apply uploads samples, refreshes the cache and draws the screen
+          else:
+            - if:
+                condition:
+                  lambda: 'return upload_due();'
+                then:
+                  - script.execute: ensure_net
+                  - script.wait: ensure_net
+                  - if:
+                      condition:
+                        lambda: 'return esphome::wifi::global_wifi_component->is_connected();'
+                      then:
+                        - script.execute: upload
+                        - script.wait: upload
+            - script.execute: go_sleep
+
+# ---------- buttons: presses while the device is awake ----------
+binary_sensor:
+  - platform: gpio                      # left white: previous tab
+    id: key_left
+    pin: {number: GPIO5, mode: INPUT_PULLUP, inverted: true, allow_other_uses: true}
+    on_press:
+      - if:
+          condition:
+            lambda: 'return id(btn_ready);'   # not the initial state of the press that woke us (see btn_ready)
+          then:
+            - lambda: |-
+                id(want_page) = photo_dismiss() ? 0 : (id(want_page) + PAGE_COUNT - 1) % PAGE_COUNT;
+                id(wake_reason) = "button1"; id(do_screen) = true; id(net_ok) = true; id(user_req) = true;
+            - script.execute:
+                id: beep_n
+                n: !lambda 'return id(want_page) + 1;'
+            - script.execute: apply
+            - script.execute: go_sleep
+  - platform: gpio                      # right white: next tab
+    id: key_right
+    pin: {number: GPIO4, mode: INPUT_PULLUP, inverted: true, allow_other_uses: true}
+    on_press:
+      - if:
+          condition:
+            lambda: 'return id(btn_ready);'
+          then:
+            - lambda: |-
+                id(want_page) = photo_dismiss() ? 0 : (id(want_page) + 1) % PAGE_COUNT;
+                id(wake_reason) = "button2"; id(do_screen) = true; id(net_ok) = true; id(user_req) = true;
+            - script.execute:
+                id: beep_n
+                n: !lambda 'return id(want_page) + 1;'
+            - script.execute: apply
+            - script.execute: go_sleep
+  - platform: gpio                      # green: refresh data (cache of all tabs) and show the current tab
+    id: key_green
+    pin: {number: GPIO3, mode: INPUT_PULLUP, inverted: true, allow_other_uses: true, ignore_strapping_warning: true}
+    on_press:
+      - if:
+          condition:
+            lambda: 'return id(btn_ready);'
+          then:
+            - lambda: |-
+                if (photo_dismiss()) id(want_page) = 0;
+                id(do_sync) = true; id(do_screen) = true; id(net_ok) = true; id(user_req) = true;
+                id(wake_reason) = "button3";
+            - script.execute: beep_refresh
+            - script.execute: apply
+            - script.execute: go_sleep

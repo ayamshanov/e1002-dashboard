@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{ lang }}"><head><meta charset="utf-8">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:1200px; height:630px; overflow:hidden; }
+  body { font-family:"DejaVu Sans","Noto Sans",Arial,sans-serif; color:#16181c;
+    background:linear-gradient(135deg,#f3efe6 0%,#e4ded0 100%); position:relative; }
+  .left { position:absolute; left:60px; top:70px; width:440px; }
+  .kicker { font-size:22px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:#b21318; }
+  h1 { font-size:58px; line-height:1.04; font-weight:800; margin:14px 0 20px; white-space:nowrap; }
+  p { font-size:25px; line-height:1.4; color:#3a3d42; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
+  .chip { font-size:16px; font-weight:700; padding:6px 12px; border-radius:999px; color:#fff; }
+  .c1 { background:#15407d; } .c2 { background:#b21318; } .c3 { background:#125f20; } .c4 { background:#16181c; }
+  .device { position:absolute; right:56px; top:78px; width:640px; padding:18px 18px 22px; border-radius:26px;
+    background:#fbfaf6; box-shadow:0 30px 60px #0004, inset 0 0 0 2px #fff; }
+  .keys { display:flex; gap:10px; padding:0 0 12px 30px; align-items:flex-end; }
+  .k { width:44px; height:18px; border-radius:9px; background:#fff; box-shadow:0 2px 0 #b9b6ac; }
+  .k.g { background:#7bc96f; box-shadow:0 2px 0 #4f8f45; margin-left:18px; }
+  .bezel { background:#111; padding:10px; border-radius:8px; }
+  .bezel img { display:block; width:100%; height:auto; }
+  .foot { position:absolute; left:70px; bottom:44px; font-size:20px; color:#6a6d72; }
+</style></head>
+<body>
+  <div class="left">
+    <div class="kicker">Seeed reTerminal E1002</div>
+    <h1>{% for line in t.h1 %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
+    <p>{{ t.p }}</p>
+    <div class="chips">{% for c in t.chips %}<span class="chip c{{ loop.index }}">{{ c }}</span>{% endfor %}</div>
+  </div>
+  <div class="device">
+    <div class="keys"><span class="k"></span><span class="k"></span><span class="k g"></span></div>
+    <div class="bezel"><img src="{{ screen }}" alt=""></div>
+  </div>
+  <div class="foot">{{ host }}</div>
+</body></html>

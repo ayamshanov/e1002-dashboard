@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_parts.html" import icon, sun_icon, wind_arrow %}
+{% block body %}
+<div class="row" style="gap:18px">
+  <section style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; gap:7px">
+    {% if weather %}
+    <div style="display:flex; align-items:center; gap:10px">
+      {{ icon(weather.kind, 78) }}
+      <div>
+        <div style="font-size:60px; font-weight:800; line-height:1">{{ U.t(weather.t) }}</div>
+        <div class="muted" style="font-size:16px"><span style="color:#00f">{{ U.t(weather.tmin) }}</span> … <span style="color:#f00">{{ U.t(weather.tmax) }}</span></div>
+      </div>
+      <ul style="margin-left:auto; font-size:14.5px; font-weight:700; line-height:1.34; padding-left:15px; list-style:disc; white-space:nowrap">
+        <li>{{ T['cond_' ~ weather.kind] }}</li>
+        <li>{{ T.feels }} {{ U.t(weather.feels) }}</li>
+        <li>{{ T.wind }} <span style="{{ weather.wcss }} display:inline-flex; align-items:center; gap:3px; padding:0 4px; border-radius:4px">{{ wind_arrow(weather.wdir, 13) }}{% if weather.widx is not none %}{{ T.compass[weather.widx] }} {% endif %}{{ U.w(weather.wind) }}{% if weather.gust - weather.wind >= 3 %}–{{ U.w(weather.gust) }}{% endif %} {{ U.wu }}</span></li>
+        <li>{{ T.humidity }} {{ weather.hum|round|int }}% · {{ U.p(weather.pressure) }} {{ U.pu }}</li>
+        {% if air %}<li>PM2.5 <span style="{{ air.level.css }} padding:0 4px; border-radius:4px; font-weight:800">{{ air.pm25|round|int }}</span> · PM10 {{ air.pm10|round|int }}</li>{% endif %}
+        <li style="color:#00f">{% if weather.today and (weather.today.mm >= 0.1 or weather.today.snow >= 0.1) %}{% if weather.today.snow >= 0.1 %}{{ T.snow }} {{ weather.today.snow|round(1) }} {{ U.cm }}{% else %}{{ weather.today.mm|round(1) }} {{ U.mm }} · {{ weather.today.prob }}%{% endif %}{% else %}{{ T.no_precip }}{% endif %}</li>
+      </ul>
+    </div>
+    {% if meteo %}
+    <div style="border-top:2px solid #000; border-bottom:2px solid #000; padding:2px 0 3px">
+      <div style="display:flex">{% for s in meteo.slots %}
+        <div style="flex:1; text-align:center; font-weight:700; font-size:13px; line-height:1">{{ s.time }}{{ T.hour }}<div style="display:flex; justify-content:center">{{ icon(s.kind, 26) }}</div></div>{% endfor %}</div>
+      {{ meteo.svg|safe }}
+      <div style="display:flex">{% for s in meteo.slots %}
+        <div style="flex:1; display:flex; justify-content:center; padding:2px 0"><span style="{{ s.wcss }} display:inline-flex; align-items:center; gap:2px; padding:0 5px; border-radius:4px; font-size:14px; font-weight:700">{% if s.wdir is not none %}{{ wind_arrow(s.wdir, 12) }}{% endif %}{{ s.wind }}</span></div>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% else %}<div class="muted">{{ T.no_weather }}</div>{% endif %}
+
+    <div style="display:flex; align-items:flex-end; gap:16px">
+      <div style="text-align:center">{{ sun_icon('rise', 48) }}<div style="font-size:17px; font-weight:800; margin-top:1px">{{ sun.rise }}</div></div>
+      <div style="text-align:center">{{ sun_icon('set', 48) }}<div style="font-size:17px; font-weight:800; margin-top:1px">{{ sun.set }}</div></div>
+      <div style="font-size:15px; font-weight:700; line-height:1.4; padding-bottom:4px">{{ T.day }}<br><span style="font-size:19px; font-weight:800">{{ T.hm(sun.minutes) }}</span></div>
+      {% if indoor %}
+      <div style="margin-left:auto; text-align:right; padding-bottom:2px">
+        <div style="font-size:15px; font-weight:700">{{ T.at_home }}</div>
+        <div style="font-size:30px; font-weight:800"><span style="color:#f00">{{ U.t1(indoor.t) }}</span> <span style="color:#00f">{{ indoor.h|round|int }}%</span></div>
+      </div>{% endif %}
+    </div>
+  </section>
+
+  <section style="width:240px; flex:none; border-left:4px solid #000; padding-left:14px">
+    <div class="muted" style="font-size:15px; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ stop_name }} · {{ stop_code }}</div>
+    {% for ln in lines %}
+    <div style="border-bottom:2px dotted #000; padding:6px 0 7px; min-height:108px">
+      <div style="display:flex; align-items:center; gap:10px">
+        <span class="badge lc{{ loop.index0 % 3 }}">{{ ln.line }}</span>
+        {% if ln['items'] %}{% set f = ln['items'][0] %}
+        <div style="line-height:1.1"><span style="font-size:34px; font-weight:800">{{ f.time }}</span>
+          <div class="{{ 'live' if f.live }}" style="font-size:15px; font-weight:700">{% if f.in_min == 0 %}{{ T.now }}{% else %}{{ T.msg('in_min', n=f.in_min) }}{% endif %}{% if f.live %} ●{% endif %}</div></div>
+        {% else %}<span class="muted" style="font-size:16px">{{ T.no_trips }}</span>{% endif %}
+      </div>
+      {% if ln['items']|length > 1 %}
+      <div style="font-size:19px; font-weight:800; margin-top:6px">{% for b in ln['items'][1:] %}{{ b.time }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

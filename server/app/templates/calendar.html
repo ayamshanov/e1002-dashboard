@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  .grid { display:grid; grid-template-columns:30px repeat(7, 1fr); flex:1; border-top:3px solid #000; border-left:3px solid #000; }
+  .grid div { border-right:2px solid #000; border-bottom:2px solid #000; padding:2px 5px; font-weight:800; font-size:20px; }
+  .grid .h { font-size:14px; text-align:center; background:#000; color:#fff; padding:1px 0; }
+  .grid .wk { font-size:13px; font-weight:700; color:#555; text-align:center; padding:2px 0; }
+  .grid .we { color:#f00; }
+  .grid .off { background:#f00; color:#fff; }
+  .grid .hol { color:#f00; text-decoration:underline; }
+  .grid .today { background:#000; color:#fff; }
+  .ev { display:flex; align-items:center; gap:8px; height:50px; border-bottom:2px dotted #000; }
+  .ev .d { width:96px; flex:none; white-space:nowrap; font-weight:800; font-size:18px; line-height:1.15; }
+  .ev .d small { display:block; font-size:13px; font-weight:700; }
+  .ev .n { flex:1; min-width:0; font-weight:700; font-size:16px; line-height:1.15; }
+  .ev .c { flex:none; white-space:nowrap; font-size:14px; font-weight:700; text-align:right; width:64px; }
+</style>
+<div style="display:flex; gap:22px; flex:1; padding-top:6px; min-height:0">
+  <div style="flex:0 0 420px; display:flex; flex-direction:column">
+    <div style="font-size:24px; font-weight:800; height:32px">{{ month.title }} <span style="font-size:19px">{{ month.year }}</span></div>
+    <div class="grid" style="grid-template-rows:22px repeat({{ month.weeks|length }}, 1fr)">
+      <div class="h" style="background:#fff;color:#000">{{ T.week_no }}</div>
+      {% for n in T.weekdays_short %}<div class="h" {% if loop.index > 5 %}style="background:#f00"{% endif %}>{{ n }}</div>{% endfor %}
+      {% for w in month.weeks %}
+        <div class="wk">{{ w.num }}</div>
+        {% for d in w.days %}<div class="{{ 'today' if d.today }} {{ 'off' if d.off and not d.today }} {{ 'hol' if d.hol and not d.today }} {{ 'we' if d.weekend and not d.today }}">{{ d.n }}</div>{% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+  <div style="flex:1; min-width:0">
+    <div style="font-size:24px; font-weight:800; height:32px">{{ T.events }}</div>
+    {% for e in events %}
+    <div class="ev">
+      <div class="d" style="{{ 'color:#f00' if e.off }}">{{ e.date }}<small>{{ e.wd }}</small></div>
+      <div class="n">{{ e.name }}</div>
+      <div class="c">{% if e.in_days == 0 %}{{ T.today }}{% elif e.in_days == 1 %}{{ T.tomorrow }}{% else %}{{ T.msg('in_days', n=e.in_days) }}{% endif %}</div>
+    </div>
+    {% endfor %}
+    <div style="margin-top:6px; font-size:13px; font-weight:700"><span style="color:#f00">■</span> {{ T.day_off }}</div>
+  </div>
+</div>
+{% endblock %}

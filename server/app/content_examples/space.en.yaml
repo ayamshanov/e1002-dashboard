@@ -1,0 +1,7 @@
+# Example only (CC0 / public domain). Put your own collection into $DATA_DIR/content.
+carina_nebula:
+  title: Cosmic Cliffs in the Carina Nebula
+  text: 'The edge of a star-forming region seen by Webb: peaks of gas and dust light-years tall.'
+PIA06193:
+  title: Saturn by Cassini
+  text: 'A 2004 Cassini mosaic: the rings cast their shadow across the planet.'

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="padding-top:6px; display:flex; flex-direction:column; gap:2px; flex:1; min-height:0">
+  <div style="display:flex; align-items:baseline; justify-content:space-between; height:30px">
+    <span style="font-size:15px; font-weight:800">{{ T.trend_7d }}</span>
+    {% if stats %}<span style="font-size:15px; font-weight:800">
+      {{ T.stat_min }} <span style="color:#00f">{{ U.t1(stats.tmin) }}</span> · {{ T.stat_avg }} {{ U.t1(stats.tavg) }} · {{ T.stat_max }} <span style="color:#f00">{{ U.t1(stats.tmax) }}</span> ·
+      <span style="color:#00f">{{ stats.havg|round|int }}%</span></span>{% endif %}
+  </div>
+  {{ week|safe }}
+  <div style="font-size:15px; font-weight:800; margin-top:4px">{{ T.trend_30d }}</div>
+  {{ month|safe }}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+# Firmware settings: everything about the device itself. Change them here, then: esphome run e1002.yaml
+#
+# Not here:
+#   • Wi-Fi and the access token                       → secrets.yaml (not in git)
+#   • texts the device draws itself (no-network badge) → locales/*.yaml; the language is chosen by the server
+#   • refresh times, stop, city, language, units,
+#     time zone                                        → the server: ENV variables or the form in the web emulator;
+#                                                        the device picks them up at its next sync
+substitutions:
+  # --- server connection ---
+  device_name: e1002                                   # device name: network host name and database id (?device=)
+  base_url: !secret base_url                           # server address, https://… without a trailing slash (set in secrets.yaml)
+
+  # --- sleep and sampling ---
+  sleep_enabled: "true"        # "false" = debug mode: never sleep (USB logs, buttons work)
+  sample_period_s: "900"       # how often to wake for a temperature/humidity/battery sample (s)
+  upload_min_samples: "4"      # upload in a batch once at least this many samples are stored (≈ hourly at 15 min)
+
+  # --- network ---
+  wifi_timeout: 12s            # how long to wait for Wi-Fi
+  http_timeout: 25s            # server request timeout (with a cold cache the server takes 3-10 s)
+
+  # --- buttons and sound ---
+  debounce: 1s                 # pause after the last press: several presses in a row = one screen refresh
+  linger: 3500ms               # how long to stay awake after the last press (in case more follow)
+  beep_enabled: "true"         # "false" = silent
+  beep_freq: 2700Hz            # buzzer frequency (model-dependent; ~2-4 kHz is loudest)
+  beep_level: 12%              # "volume" = PWM duty cycle
+  # Daily alarm (time is set on the server). RTTTL melody: about 10 s of Mozart's Symphony No. 40, first movement theme,
+  # in octave 7 (1.9-3.7 kHz, close to the buzzer's loudest range).
+  alarm_melody: "mozart40:d=8,o=7,b=180:d#,d,4d,d#,d,4d,d#,d,4d,4a#,a#,a,4g,g,f,4d#,d#,d,2c,4p,d,c,4c,d,c,4c,d,c,4c,4a,a,g,4f#,f#,d#,4d,d,c,2a#6"
+  alarm_gain: 50%              # melody "volume" (PWM duty cycle; 50% is the loudest)
+
+  # --- over-the-air update (OTA) ---
+  ota_enabled: "true"          # "false" = ignore firmware uploaded to the server
+  ota_min_v: "3.75"            # don't flash below this battery voltage (V), ≈25-30 %. Always allowed on USB power
+
+  # --- battery ---
+  low_battery_v: "3.70"        # below this voltage (≈15-20 %) a button press adds 3 warning beeps
+
+  # --- hardware ---
+  battery_divider: "2.0"       # battery voltage divider factor (voltmeter calibration)
+  log_level: INFO              # DEBUG | INFO | WARN; DEBUG for USB debugging (esphome logs), INFO in normal use

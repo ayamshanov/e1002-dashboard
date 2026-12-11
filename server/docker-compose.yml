@@ -1,0 +1,16 @@
+# Run the server on any Docker host:  cp .env.example .env && docker compose up -d --build
+# Then put HTTPS in front of it (Caddy / Traefik / nginx): the device only talks to an https:// address.
+services:
+  server:
+    build: .
+    ports: ["8000:8000"]        # expose only through an HTTPS proxy: the image trusts X-Forwarded-For from any address
+                                # (FORWARDED_ALLOW_IPS=*); without a proxy set FORWARDED_ALLOW_IPS=<proxy address> in .env
+    env_file: [.env]            # settings: see .env.example (API_TOKEN and PUBLIC_URL are required in production)
+    volumes: [e1002-data:/data] # measurement database, timetable (GTFS) cache, uploaded firmware; owned by app (uid 10001),
+                                # the entrypoint fixes the owner of an old volume created as root
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 30s
+volumes:
+  e1002-data:

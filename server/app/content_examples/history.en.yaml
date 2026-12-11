@@ -1,0 +1,16 @@
+# Example only (CC0 / public domain texts). Put your own collection into $DATA_DIR/content (see README, "Evening photo frame").
+- id: script
+  topic: Bulgaria
+  title: The Cyrillic alphabet
+  text: Cyrillic took shape in the First Bulgarian Empire around the turn of the 10th century, in the schools of
+    the disciples of Cyril and Methodius. 24 May celebrates script and culture.
+- id: '681'
+  topic: Bulgaria
+  title: The year 681
+  text: In 681 Byzantium recognised the state of Khan Asparuh. Bulgaria is among the oldest European states that
+    kept their name.
+- id: varna
+  topic: Archaeology
+  title: The gold of Varna
+  text: The Varna necropolis held gold ornaments more than six thousand years old, among the oldest worked gold
+    in the world.

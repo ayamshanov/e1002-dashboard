@@ -1,0 +1,7 @@
+# Example only (CC0 / public domain). Put your own collection into $DATA_DIR/content.
+- id: carina_nebula
+  url: https://images-assets.nasa.gov/image/carina_nebula/carina_nebula~medium.jpg
+  credit: NASA
+- id: PIA06193
+  url: https://images-assets.nasa.gov/image/PIA06193/PIA06193~medium.jpg
+  credit: NASA

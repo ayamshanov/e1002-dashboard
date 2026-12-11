@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>E1002 E-Ink Dashboard — Weather, Transit &amp; Sensors for Seeed reTerminal</title>
+<meta name="description" content="Self-hosted color e-paper dashboard for the Seeed reTerminal E1002: 10-day weather forecast, live Sofia bus arrivals, indoor temperature &amp; humidity charts, battery tracking and a holiday calendar. Try the in-browser device emulator.">
+<link rel="canonical" href="__PUBLIC_URL__/">
+<meta name="theme-color" content="#e9e7e2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1c1e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="E1002">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111'/%3E%3Ccircle cx='32' cy='36' r='13' fill='%23ff0'/%3E%3Cpath d='M8 44h48' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="E1002 E-Ink Dashboard">
+<meta property="og:title" content="Your day on color e-ink — weather, transit &amp; sensors">
+<meta property="og:description" content="Open-source dashboard for the Seeed reTerminal E1002: live forecast, bus arrivals, indoor climate, battery and holidays on a 7.3&quot; Spectra 6 e-paper display.">
+<meta property="og:url" content="__PUBLIC_URL__/">
+<meta property="og:image" content="__OG_IMAGE__">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Seeed reTerminal E1002 showing weather, bus arrivals and sunrise/sunset on a color e-ink screen">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Your day on color e-ink — weather, transit &amp; sensors">
+<meta name="twitter:description" content="Self-hosted dashboard for the Seeed reTerminal E1002 e-paper display, with a live browser emulator.">
+<meta name="twitter:image" content="__OG_IMAGE__">
+<script>try{var th=localStorage.getItem("e1002_theme");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th;}catch(e){}
+function syncThemeColor(){var t=document.documentElement.dataset.theme,d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.removeAttribute("media");m.content=d?"#1b1c1e":"#e9e7e2";});}
+syncThemeColor();try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",syncThemeColor);}catch(e){}
+if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});</script>
+<style>
+  :root { --bg:#e9e7e2; --ink:#1f2328; --muted:#6b7078; --panel:#ffffff; --line:#d5d2ca; --accent:#2e8b57; --accentInk:#fff; --err:#c0392b; --field:#fbfaf7; }
+  /* theme: system (default, follows the OS) / light / dark, chosen with the switch next to the language */
+  :root[data-theme="dark"] { --bg:#1b1c1e; --ink:#ececec; --muted:#9aa0a8; --panel:#26272a; --line:#3b3d41; --field:#1f2022; color-scheme:dark; }
+  :root[data-theme="light"] { color-scheme:light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-theme="dark"]) { --bg:#1b1c1e; --ink:#ececec; --muted:#9aa0a8; --panel:#26272a; --line:#3b3d41; --field:#1f2022; color-scheme:dark; } }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .app { display:grid; grid-template-columns:400px 1fr; height:100vh; }
+  /* ---------- side menu ---------- */
+  aside.side { background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .brand { padding:18px 20px 10px; }
+  .brand h1 { font-size:17px; margin:0; letter-spacing:.2px; }
+  .brand p { margin:2px 0 0; font-size:12.5px; color:var(--muted); }
+  .menu { display:flex; gap:4px; padding:0 14px; border-bottom:1px solid var(--line); }
+  .menu button { flex:1; font:inherit; font-weight:600; padding:10px 6px; border:0; background:none; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; }
+  .menu button.on { color:var(--ink); border-bottom-color:var(--accent); }
+  .pane { display:none; padding:16px 20px 20px; overflow:auto; flex:1; min-height:0; }
+  .pane.on { display:block; }
+  .sec { margin:0 0 18px; }
+  .sec h3 { font-size:12px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin:0 0 8px; font-weight:700; }
+  .hint { font-size:12.5px; color:var(--muted); margin:0 0 14px; }
+  .field { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; min-width:0; }
+  .field > label { font-size:13px; font-weight:600; }
+  /* one look for all inputs and drop-downs */
+  .ctl { width:100%; height:38px; padding:0 12px; font:inherit; color:var(--ink); background-color:var(--field); border:1px solid var(--line);
+         border-radius:8px; outline:none; transition:border-color .12s, box-shadow .12s; }
+  .ctl:focus { border-color:var(--accent); box-shadow:0 0 0 3px #2e8b5722; }
+  select.ctl { appearance:none; -webkit-appearance:none; padding-right:34px; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239aa0a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center; }
+  .ctl.bad { border-color:var(--err); box-shadow:0 0 0 3px #c0392b22; }
+  .ctl.good { border-color:var(--accent); }
+  input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); }
+  .check { display:flex; align-items:center; gap:8px; font-size:13.5px; }
+  .msg { font-size:12.5px; min-height:16px; color:var(--muted); }
+  .msg.err { color:var(--err); } .msg.ok { color:var(--accent); }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .row3 .field { margin-bottom:0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:2px; }
+  .chip { font-size:12px; padding:2px 10px; border-radius:999px; border:1px solid var(--line); cursor:pointer; user-select:none; }
+  .chip.on { background:var(--accent); color:var(--accentInk); border-color:var(--accent); }
+  .actions { border-top:1px solid var(--line); padding:12px 20px 14px; background:var(--panel); }
+  .actions .btns { display:flex; gap:8px; margin-top:8px; }
+  .btn { font:inherit; height:38px; padding:0 11px; min-width:0; border-radius:8px; border:1px solid var(--line); background:var(--field); color:var(--ink); cursor:pointer; white-space:nowrap; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); }
+  .btn.primary { background:var(--accent); color:var(--accentInk); border-color:var(--accent); font-weight:600; flex:1; overflow:hidden; text-overflow:ellipsis; }
+  .btn.danger:hover:not(:disabled) { border-color:var(--err); color:var(--err); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .status { font-size:12.5px; min-height:18px; margin-top:6px; color:var(--muted); }
+  .status.err { color:var(--err); } .status.ok { color:var(--accent); }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:13px; margin:0 0 14px; }
+  .kv dt { color:var(--muted); } .kv dd { margin:0; font-family:ui-monospace,Menlo,monospace; font-size:12.5px; word-break:break-all; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; border:1px solid var(--line); }
+  .pill.ok { background:var(--accent); color:#fff; border-color:var(--accent); } .pill.warn { background:#e0a100; color:#111; border-color:#e0a100; }
+  /* ---------- stage with the device ---------- */
+  main.stage { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; min-width:0; overflow:auto; }
+  .device { background:#f4f2ec; border-radius:28px; padding:26px 30px 20px; box-shadow:0 10px 40px #0004, inset 0 0 0 2px #fff8; width:min(100%, calc((100vh - 120px) * 1.62), 980px); }
+  .keys { display:flex; align-items:flex-end; gap:14px; padding:0 0 14px 36px; }
+  .keys .gap { width:34px; }
+  .key { width:62px; height:30px; border-radius:15px; border:0; cursor:pointer; background:#fbfaf6; color:#444; box-shadow:0 3px 0 #b9b6ac, 0 5px 8px #0003; font:700 16px system-ui; }
+  .key.green { background:#7bc96f; color:#143d10; box-shadow:0 3px 0 #4f8f45, 0 5px 8px #0003; }
+  .key:active { transform:translateY(2px); box-shadow:0 1px 0 #b9b6ac; }
+  .keylab { text-align:center; font-size:11px; color:#777; margin-top:5px; }
+  .bezel { background:#111; border-radius:10px; padding:12px; }
+  .screen { position:relative; width:100%; aspect-ratio:800/480; background:#c8cbc8; overflow:hidden; }
+  .screen img, .screen iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:block; image-rendering:pixelated; }
+  .screen iframe { width:800px; height:480px; transform-origin:0 0; }
+  .screen img[hidden], .screen iframe[hidden] { display:none; }       /* otherwise display:block above beats the hidden attribute and an empty iframe catches gestures */
+  .flash { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; }
+  .flash.go { animation:flash 1.1s steps(1,end); }
+  @keyframes flash { 0%{opacity:1} 30%{opacity:0} 45%{opacity:1; background:#fff} 70%{opacity:0} 100%{opacity:0} }
+  #hits a { position:absolute; display:block; border-radius:6px; cursor:pointer; }
+  #hits a:hover { background:#ffffff40; outline:2px solid #2e8b57; }
+  .topbar { position:absolute; top:14px; right:20px; display:flex; align-items:center; gap:8px; z-index:5; }
+  .topbar .ctl { width:auto; min-width:130px; height:34px; }
+  main.stage { position:relative; }
+  .disclaimer { margin:18px 0 0; max-width:640px; text-align:center; font-size:11px; line-height:1.4; color:var(--muted); opacity:.8; }
+  .caption { margin-top:12px; font-size:12.5px; color:var(--muted); text-align:center; }
+  #burger, #closeMenu, #scrim { display:none; }
+  .screen img { user-select:none; -webkit-user-drag:none; }
+  .screen img:not(.ready) { visibility:hidden; }      /* until the first frame arrives only the placeholder background shows */
+  #screen { touch-action:pan-y; }
+  body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  /* ---------- compact mode (phone, tablet, installed app): full-screen picture, menu behind the burger ---------- */
+  @media (max-width:1100px), (display-mode: standalone), (display-mode: fullscreen) {
+    :root { --vw:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+            --vh:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px); }
+    @supports (height:100dvh) { :root { --vh:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px); } }
+    html, body { overflow:hidden; overscroll-behavior:none; }
+    .app { display:block; height:100%; }
+    main.stage { position:fixed; inset:0; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow:hidden; }
+    body { padding:0; }
+    .device { display:flex; flex-direction:column; background:none; box-shadow:none; border-radius:0; padding:0; width:min(var(--vw), calc(var(--vh) * 1.6667)); }
+    .bezel { background:none; padding:0; border-radius:0; }
+    .keys { order:2; padding:10px 0 0; gap:20px; justify-content:center; align-items:center; }
+    .keys .gap { width:14px; } .keylab, .caption { display:none; }
+    .key { width:40px; height:14px; border-radius:7px; box-shadow:none; background:var(--muted); opacity:.28; color:transparent; font-size:0; }
+    .key.green { background:#4f9f45; opacity:.4; }
+    .key:active { transform:none; opacity:.7; }
+    #burger { display:flex; align-items:center; justify-content:center; position:fixed; z-index:30; width:42px; height:42px; border-radius:50%;
+      top:calc(env(safe-area-inset-top) + 8px); left:calc(env(safe-area-inset-left) + 8px); background:var(--panel); border:1px solid var(--line); color:var(--ink); opacity:.7; cursor:pointer; padding:0; }
+    #burger svg { width:20px; height:20px; }
+    aside.side { position:fixed; top:0; left:0; bottom:0; z-index:40; width:min(400px, 88vw); border:0; border-right:1px solid var(--line);
+      transform:translateX(-105%); transition:transform .22s ease; box-shadow:10px 0 30px #0005; padding-top:env(safe-area-inset-top); }
+    body.menu-open aside.side { transform:none; }
+    body.menu-open #scrim { display:block; position:fixed; inset:0; z-index:35; background:#0007; }
+    #closeMenu { display:flex; position:absolute; top:calc(env(safe-area-inset-top) + 10px); right:12px; width:34px; height:34px; align-items:center; justify-content:center;
+      border:0; background:none; color:var(--muted); font-size:22px; cursor:pointer; }
+    .topbar { position:static; padding:4px 20px 12px; flex-wrap:wrap; }
+    .topbar .ctl { min-width:0; flex:1; } .topbar label { display:none; }
+    aside.side .disclaimer { margin:0; max-width:none; padding:10px 20px calc(10px + env(safe-area-inset-bottom)); text-align:left; border-top:1px solid var(--line); }
+  }
+</style></head>
+<body>
+<div class="app">
+  <aside class="side">
+    <button id="closeMenu" aria-label="Close" data-i18n-aria="close">✕</button>
+    <div class="brand"><h1>E1002 E-Ink Dashboard</h1><p data-i18n="tagline"></p></div>
+    <nav class="menu">
+      <button data-tab="view" class="on" data-i18n="tab_view"></button>
+      <button data-tab="settings" data-i18n="tab_settings"></button>
+      <button data-tab="firmware" data-i18n="tab_firmware"></button>
+    </nav>
+
+    <!-- ===== View ===== -->
+    <section class="pane on" id="pane-view">
+      <div class="sec">
+        <h3 data-i18n="s_render"></h3>
+        <div class="field"><label for="mode" data-i18n="view"></label>
+          <select id="mode" class="ctl">
+            <option value="real" data-i18n="m_real"></option>
+            <option value="pure" data-i18n="m_pure"></option>
+            <option value="dither" data-i18n="m_dither"></option>
+            <option value="html" data-i18n="m_html"></option>
+          </select></div>
+        <label class="check"><input type="checkbox" id="flashOn" checked> <span data-i18n="eink"></span></label>
+        <div class="field" style="margin-top:12px"><button class="btn" id="bPhoto" type="button" data-i18n="show_photo"></button></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="s_tips"></h3>
+        <p class="hint" data-i18n="tips"></p>
+      </div>
+    </section>
+
+    <!-- ===== Settings ===== -->
+    <form class="pane" id="pane-settings" autocomplete="off">
+      <p class="hint" id="sHint" data-i18n="s_hint_local"></p>
+      <div class="sec">
+        <h3 data-i18n="g_region"></h3>
+        <div class="field"><label for="f_language" data-i18n="f_language"></label>
+          <select id="f_language" class="ctl"></select><div class="msg" id="m_language"></div></div>
+        <div class="field"><label for="f_timezone" data-i18n="f_timezone"></label>
+          <select id="f_timezone" class="ctl"></select><div class="msg" id="m_timezone"></div></div>
+        <div class="field"><label for="f_city" data-i18n="f_city"></label>
+          <input id="f_city" class="ctl" placeholder="Sofia" spellcheck="false"><div class="msg" id="m_city"></div></div>
+        <div class="field"><label for="f_weather_model" data-i18n="f_model"></label>
+          <select id="f_weather_model" class="ctl">
+            <option value="ecmwf_ifs025" data-i18n="mdl_ecmwf"></option>
+            <option value="best_match" data-i18n="mdl_best"></option>
+            <option value="gfs_seamless" data-i18n="mdl_gfs"></option>
+            <option value="icon_seamless" data-i18n="mdl_icon"></option>
+          </select><div class="msg" data-i18n="mdl_hint"></div></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="g_schedule"></h3>
+        <div class="field"><label for="f_wake_times" data-i18n="f_wake"></label>
+          <input id="f_wake_times" class="ctl" placeholder="00:00:01, 08:00, 10:00, 12:00, 18:00" spellcheck="false"><div class="msg" id="m_wake_times"></div></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="g_transit"></h3>
+        <div class="field"><label for="f_stop" data-i18n="f_stop"></label>
+          <input id="f_stop" class="ctl" placeholder="1289" spellcheck="false"><div class="msg" id="m_stop"></div></div>
+        <div class="field"><label for="f_lines" data-i18n="f_lines"></label>
+          <input id="f_lines" class="ctl" placeholder="94, 72, 204" spellcheck="false"><div class="chips" id="lineChips"></div><div class="msg" id="m_lines"></div></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="g_units"></h3>
+        <div class="row3">
+          <div class="field"><label for="f_temp_unit" data-i18n="u_temp"></label>
+            <select id="f_temp_unit" class="ctl"><option value="c">°C</option><option value="f">°F</option></select></div>
+          <div class="field"><label for="f_wind_unit" data-i18n="u_wind"></label>
+            <select id="f_wind_unit" class="ctl"><option value="ms">m/s</option><option value="kmh">km/h</option><option value="kn" data-i18n="u_knots"></option></select></div>
+          <div class="field"><label for="f_pressure_unit" data-i18n="u_press"></label>
+            <select id="f_pressure_unit" class="ctl"><option value="hpa">hPa</option><option value="mmhg">mmHg</option><option value="inhg">inHg</option><option value="kpa">kPa</option></select></div>
+        </div>
+        <div class="msg" data-i18n="u_hint" style="margin-top:6px"></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="g_photo"></h3>
+        <div class="field"><label for="f_photo_frame" data-i18n="f_photo"></label>
+          <select id="f_photo_frame" class="ctl"><option value="on" data-i18n="on"></option><option value="off" data-i18n="off"></option></select><div class="msg" id="m_photo_frame"></div></div>
+        <div class="field"><label for="f_photo_start" data-i18n="f_photo_start"></label>
+          <input id="f_photo_start" class="ctl" placeholder="18:00" spellcheck="false"><div class="msg" id="m_photo_start"></div></div>
+        <div class="field"><label for="f_chess_level" data-i18n="f_chess"></label>
+          <select id="f_chess_level" class="ctl"><option value="easiest" data-i18n="ch_1"></option><option value="easier" data-i18n="ch_2"></option><option value="normal" data-i18n="ch_3"></option><option value="harder" data-i18n="ch_4"></option><option value="hardest" data-i18n="ch_5"></option></select><div class="msg" id="m_chess_level"></div></div>
+        <div class="field"><label for="f_alarm" data-i18n="f_alarm"></label>
+          <input id="f_alarm" class="ctl" placeholder="07:30" spellcheck="false"><div class="msg" id="m_alarm"></div></div>
+        <div id="photoBox" hidden>
+          <div class="field"><label for="phFiles" data-i18n="ph_label"></label>
+            <input type="file" id="phFiles" class="ctl" accept="image/jpeg,image/png,image/webp" multiple style="padding:6px 8px; height:auto"></div>
+          <div class="btns" style="display:flex; gap:8px"><button class="btn" id="bPhUpload" type="button" data-i18n="ph_upload"></button></div>
+          <div class="msg" id="phMsg"></div><div id="phList"></div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="g_calendar"></h3>
+        <div class="field"><label for="f_holidays" data-i18n="f_holidays"></label>
+          <select id="f_holidays" class="ctl"><option value="bg" data-i18n="hol_bg"></option><option value="none" data-i18n="none"></option></select><div class="msg" id="m_holidays"></div></div>
+      </div>
+    </form>
+
+    <!-- ===== Firmware ===== -->
+    <section class="pane" id="pane-firmware">
+      <p class="hint" data-i18n="fw_hint" data-html="1"></p>
+      <div class="sec">
+        <h3 data-i18n="fw_state"></h3>
+        <div id="fwState"></div>
+        <dl class="kv" id="fwInfo"></dl>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="fw_upload"></h3>
+        <div class="field"><input type="file" id="fwFile" class="ctl" accept=".bin" style="padding:6px 8px; height:auto"></div>
+        <div class="btns" style="display:flex; gap:8px">
+          <button class="btn primary" id="bFwUpload" type="button" data-i18n="fw_send"></button>
+          <button class="btn danger" id="bFwDelete" type="button" data-i18n="fw_remove"></button>
+        </div>
+        <div class="status" id="fwStatus"></div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <div class="field" style="margin:0"><label for="f_token" data-i18n="f_token"></label>
+        <input id="f_token" class="ctl" type="password" placeholder="API_TOKEN" autocomplete="off"></div>
+      <div id="settingsBtns" class="btns">
+        <button class="btn" id="bCheck" type="button" data-i18n="check"></button>
+        <button class="btn danger" id="bReset" type="button" data-i18n="reset"></button>
+        <button class="btn primary" id="bSave" type="button" data-i18n="save"></button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+  </aside>
+
+  <button id="burger" aria-label="Menu" data-i18n-aria="menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <div id="scrim"></div>
+  <main class="stage">
+    <div class="topbar">
+      <select id="uiTheme" class="ctl" aria-label="Theme" data-i18n-aria="theme"><option value="system" data-i18n="th_system"></option><option value="light" data-i18n="th_light"></option><option value="dark" data-i18n="th_dark"></option></select>
+      <label for="uiLang" style="font-size:13px; color:var(--muted)" data-i18n="site_lang"></label>
+      <select id="uiLang" class="ctl" aria-label="Site language" data-i18n-aria="site_lang"></select>
+    </div>
+    <div class="device">
+      <div class="keys">
+        <div><button class="key" id="kLeft" aria-label="back" data-i18n-aria="back">◀</button><div class="keylab" data-i18n="back"></div></div>
+        <div><button class="key" id="kRight" aria-label="next" data-i18n-aria="next">▶</button><div class="keylab" data-i18n="next"></div></div>
+        <div class="gap"></div>
+        <div><button class="key green" id="kRefresh" aria-label="refresh" data-i18n-aria="refresh">⟳</button><div class="keylab" data-i18n="refresh"></div></div>
+      </div>
+      <div class="bezel"><div class="screen" id="screen">
+        <img id="img" alt="screen" data-i18n-alt="screen_alt"><iframe id="frame" hidden></iframe><div id="hits"></div><div class="flash" id="flash"></div>
+      </div></div>
+    </div>
+    <div class="caption" id="info"></div>
+    <p class="disclaimer" data-i18n="disclaimer"></p>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+// Security: the page runs under a nonce CSP, so no handlers in attributes (onclick=…), only addEventListener.
+// Data from the server, from external sources (GTFS, geocoder, device firmware) and from localStorage is shown only via
+// textContent/DOM, NEVER via innerHTML: the owner's token is in localStorage and an injected script would steal it.
+const mk = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
+// UI strings come from the server's locale files (app/locales/*.json): the "/" handler replaces the placeholder below with
+// {code: {name, locale, plural, web, plurals}} for every available language. English fills any missing key.
+const I18N = /*I18N*/null || {};
+// plural rule ids, mirroring PLURAL_RULES in app/i18n.py: integer -> category of the locale's "plurals" entries
+const PLURAL = { none: () => 'other', one_other: n => n === 1 ? 'one' : 'other', french: n => n <= 1 ? 'one' : 'other',
+  east_slavic: n => n % 10 === 1 && n % 100 !== 11 ? 'one' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'few' : 'many' };
+const fmt = (v, p) => p ? v.replace(/\{(\w+)\}/g, (m, k) => p[k] !== undefined ? String(p[k]) : m) : v;
+let lang = 'en', uiStored = null, cfg = null, current = 'main', saved = null, canWrite = false, tokenRequired = true, tzTouched = false, activeTab = 'view';
+const params = new URLSearchParams(location.search);
+const DEVICE = params.get('device') || 'e1002';
+try { $('f_token').value = localStorage.getItem('e1002_token') || ''; uiStored = localStorage.getItem('e1002_ui_lang'); } catch (e) {}
+lang = I18N[uiStored] ? uiStored : 'en';          // SITE language: English by default, the choice is remembered
+const FIELDS = ['language','timezone','wake_times','city','weather_model','stop','lines','temp_unit','wind_unit','pressure_unit','holidays','photo_frame','photo_start','chess_level','alarm'];
+const L = () => I18N[lang] || I18N.en || {};
+const tr = (k, p) => { const own = (L().web || {})[k], v = own !== undefined ? own : ((I18N.en || {}).web || {})[k];
+  return v === undefined ? undefined : fmt(v, p); };
+const trn = (k, n) => { const forms = (L().plurals || {})[k] || ((I18N.en || {}).plurals || {})[k] || {};
+  const cat = (PLURAL[L().plural] || PLURAL.one_other)(Math.abs(Math.trunc(n)));
+  return fmt(forms[cat] || forms.other || Object.values(forms)[0] || '', { n }); };
+// fixed markup in a locale string (only <b>…</b> and <code>…</code>) becomes DOM nodes; everything else stays text
+function richText(el, v) {
+  const parts = v.split(/<(b|code)>(.*?)<\/\1>/);
+  el.replaceChildren(...parts.map((t, i) => i % 3 === 0 ? document.createTextNode(t) : i % 3 === 2 ? mk(parts[i - 1], { textContent: t }) : '').filter(x => x !== ''));
+}
+function fillLanguages() {          // both pickers list every locale the server has, by its own name
+  for (const id of ['f_language', 'uiLang']) $(id).replaceChildren(...Object.entries(I18N).map(([c, l]) => new Option(l.name, c)));
+}
+fillLanguages();
+applyI18n();
+
+function applyI18n() {
+  document.documentElement.lang = lang;
+  // data-html: the locale string may carry <b>/<code> (see richText); it is still never parsed as HTML
+  document.querySelectorAll('[data-i18n]').forEach(e => { const v = tr(e.dataset.i18n); if (typeof v === 'string') (e.dataset.html ? richText(e, v) : e.textContent = v); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { const v = tr(e.dataset.i18nAria); if (typeof v === 'string') e.setAttribute('aria-label', v); });
+  document.querySelectorAll('[data-i18n-alt]').forEach(e => { const v = tr(e.dataset.i18nAlt); if (typeof v === 'string') e.alt = v; });
+}
+
+// ---------------- screen and clickable tabs ----------------
+// A visitor's settings live in their browser (localStorage) and go in the image URL; the owner (with a token) uses the device settings.
+const PREFS = 'e1002_prefs';
+let owner = false, place = null;                 // place: the resolved city/stop the preview is drawn with
+function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREFS)); } catch (e) { return null; } }
+function storePrefs(p) { try { p ? localStorage.setItem(PREFS, JSON.stringify(p)) : localStorage.removeItem(PREFS); } catch (e) {} }
+function previewParams() {
+  const v = id => encodeURIComponent($(id).value);
+  let q = `&lang=${v('f_language')}&tu=${v('f_temp_unit')}&wu=${v('f_wind_unit')}&pu=${v('f_pressure_unit')}`;
+  if (place) for (const [k, v] of Object.entries(place)) if (v !== undefined && v !== null && v !== '') q += `&${k}=${encodeURIComponent(v)}`;
+  return q;
+}
+function show(page) {
+  current = page;
+  const mode = $('mode').value, dev = encodeURIComponent(DEVICE), pg = encodeURIComponent(page);
+  const q = `page=${pg}&device=${dev}&emu=1${previewParams()}`;
+  $('hits').hidden = page === 'photo';                  // the photo frame is not a tab: it has no tab bar
+  if (mode === 'html' && page !== 'photo') {
+    const f = $('frame'); $('img').hidden = true; f.hidden = false;
+    f.style.transform = `scale(${$('screen').clientWidth / 800})`;
+    f.src = `/page/${pg}?device=${dev}${previewParams()}`;
+    $('info').textContent = tr('src'); return;
+  }
+  $('frame').hidden = true; $('img').hidden = false;
+  const extra = mode === 'real' ? '&preview=1' : mode === 'dither' ? '&dither=1&preview=1' : '';
+  if ($('flashOn').checked) { const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
+  const t0 = performance.now(), img = $('img'), my = ++loadSeq;
+  let tries = 0;
+  // The picture is fetched in the background and swapped in only when complete: the previous frame (or the plain
+  // placeholder background on first load) stays visible instead of a broken-image icon while the server renders.
+  const failed = () => {                      // the server may be busy (one render at a time): retry rather than give up
+    if (my !== loadSeq) return;
+    if (++tries <= 3) { $('info').textContent = tr('retry', { n: tries }); setTimeout(() => my === loadSeq && attempt(), 800 * tries); }
+    else $('info').textContent = tr('failed');
+  };
+  const attempt = () => fetch(`/screen.png?${q}${extra}`, { cache: 'no-store' })
+    .then(r => r.ok ? r.blob() : Promise.reject(r.status))
+    .then(b => {
+      if (my !== loadSeq) return;
+      const url = URL.createObjectURL(b), old = img.dataset.blob;
+      img.onload = () => { if (old) URL.revokeObjectURL(old); img.classList.add('ready');
+        if (my === loadSeq) $('info').textContent = tr('rendered', { page, ms: Math.round(performance.now() - t0) }); };
+      img.dataset.blob = url; img.src = url;
+    }).catch(failed);
+  $('info').textContent = tr('loading');
+  attempt();
+}
+let loadSeq = 0;
+function step(d) { if (current === 'photo') return show('main');          // as on the device: any button ends the photo frame
+  const i = cfg.pages.indexOf(current); show(cfg.pages[(i + d + cfg.pages.length) % cfg.pages.length]); }
+
+async function loadTabs() {
+  try {
+    const j = await (await fetch(`/api/tabs?lang=${encodeURIComponent($('f_language').value)}`)).json();
+    $('hits').replaceChildren(...j.items.map(it => {
+      const a = mk('a', { title: it.page || '' });
+      Object.assign(a.style, { left: `${it.x / j.width * 100}%`, top: `${it.y / j.height * 100}%`, width: `${it.w / j.width * 100}%`, height: `${it.h / j.height * 100}%` });
+      if (it.kind === 'tab') a.dataset.page = it.page; else a.dataset.step = it.kind === 'prev' ? -1 : 1;
+      return a; }));
+  } catch (e) {}
+}
+
+// ---------------- settings: validation and saving ----------------
+function setMsg(field, text, cls) { const m = $('m_' + field); if (m) { m.textContent = text || ''; m.className = 'msg ' + (cls || ''); } }
+function mark(field, state) { const el = $('f_' + field); if (el) { el.classList.toggle('bad', state === 'bad'); el.classList.toggle('good', state === 'good'); } }
+function readForm() { const o = {}; FIELDS.forEach(k => o[k] = $('f_' + k).value.trim()); return o; }
+function fillForm(s) { FIELDS.forEach(k => { if (s[k] !== undefined) { const el = $('f_' + k);
+  if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === s[k])) el.add(new Option(s[k], s[k])); el.value = s[k]; } }); }
+function updateButtons() {
+  $('bCheck').disabled = false; $('bSave').disabled = owner && !canWrite; $('bReset').disabled = owner && !canWrite;     // without a token everything is saved in the browser
+  $('bFwUpload').disabled = !owner || !canWrite; $('bFwDelete').disabled = !owner || !canWrite;
+  $('bSave').dataset.i18n = owner ? 'save' : 'saveLocal'; $('bSave').textContent = tr($('bSave').dataset.i18n);
+  $('sHint').dataset.i18n = owner ? 's_hint' : 's_hint_local'; $('sHint').textContent = tr($('sHint').dataset.i18n);
+}
+function localCheck() {
+  const parts = $('f_wake_times').value.trim().split(/[,;\s]+/).filter(Boolean);
+  const bad = !parts.length || parts.length > 12 || parts.some(p => !/^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(p));
+  mark('wake_times', bad ? 'bad' : ''); setMsg('wake_times', bad ? tr('wakeFmt') : '', bad ? 'err' : '');
+  return !bad;
+}
+function chips(info, linesStr) {
+  const cur = linesStr.split(/[,;\s]+/).filter(Boolean);
+  // line names come from the external GTFS: textContent only
+  $('lineChips').replaceChildren(...(info.lines || []).slice(0, 14).map(([ln, n]) => {
+    const c = mk('span', { className: 'chip' + (cur.includes(String(ln)) ? ' on' : ''), title: trn('trips', n), textContent: ln });
+    c.dataset.l = ln; return c; }));
+}
+const cityLabel = c => `${c.name}${c.country ? ', ' + c.country : ''} · ${(+c.lat).toFixed(3)}, ${(+c.lon).toFixed(3)}`;
+function showResult(res) {
+  FIELDS.forEach(k => mark(k, ''));
+  const msgs = res.messages || {};
+  Object.keys(res.errors || {}).forEach(k => { mark(k, 'bad'); setMsg(k, msgs[k] || res.errors[k], 'err'); });
+  const info = res.info || {};
+  if (info.stop && !res.errors.stop) { setMsg('stop', tr('stopIs', { name: info.stop.name, code: info.stop.code }), 'ok'); mark('stop', 'good'); chips(info.stop, $('f_lines').value); }
+  if (info.city && info.city.name && !res.errors.city) { setMsg('city', cityLabel(info.city) + ' · ' + (res.clean.timezone || ''), 'ok'); mark('city', 'good'); }
+  if (res.clean && res.clean.timezone && !res.errors.timezone && !tzTouched) fillForm({ timezone: res.clean.timezone });
+  if (res.clean && res.clean.wake_times && !res.errors.wake_times) { setMsg('wake_times', res.clean.wake_times, 'ok'); mark('wake_times', 'good'); }
+}
+async function api(method, path, body, raw) {
+  const tok = $('f_token').value;
+  try { localStorage.setItem('e1002_token', tok); } catch (e) {}
+  const r = await fetch(path, { method, headers: { ...(raw ? {} : { 'content-type': 'application/json' }), 'X-Token': tok }, body: raw ? body : (body ? JSON.stringify(body) : undefined) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { status: r.status, json: j.detail && typeof j.detail === 'object' ? j.detail : j };
+}
+function status(t, cls, id) { const s = $(id || 'status'); s.textContent = t || ''; s.className = 'status ' + (cls || ''); }
+
+async function doCheck(save) {
+  if (!localCheck()) { status(tr('fixErrors'), 'err'); return; }
+  status(tr('checking'));
+  const path = owner ? '/api/settings' + (save ? '' : '/validate') : '/api/visitor/validate';
+  const r = await api(owner && save ? 'PUT' : 'POST', path, readForm()).catch(() => null);
+  if (!r) return status(tr('netErr'), 'err');
+  if (r.status === 401) return status(tr('badToken'), 'err');
+  if (r.status === 403) return status(tr('readOnly'), 'err');
+  if (r.status === 422 || r.json.ok === false) { showResult(r.json); return status(tr('fixErrors'), 'err'); }
+  if (r.status === 429) return status(tr('tooMany'), 'err');
+  if (save && !owner) {
+    const c = r.json.clean;
+    storePrefs({ values: readForm(), place: { lat: c.lat, lon: c.lon, tz: c.timezone, cn: c.city_name, stop: c.stop, lines: (c.lines || '').replace(/\s+/g, ''), hol: c.holidays, wm: c.weather_model } });
+    showResult(r.json); await loadSettings(true); status(tr('savedLocal'), 'ok'); show(current); return;
+  }
+  if (save) { await loadSettings(true); status(tr('saved'), 'ok'); show(current); }
+  else { showResult(r.json); status(tr('valid'), 'ok'); }
+}
+
+async function loadTimezones() {
+  const j = await (await fetch('/api/timezones')).json();
+  const sel = $('f_timezone'), by = {};
+  j.timezones.forEach(z => (by[z.region] = by[z.region] || []).push(z));
+  sel.replaceChildren(...Object.keys(by).map(r => mk('optgroup', { label: r },
+    ...by[r].map(z => new Option(`${z.name.replace(/_/g, ' ')}  (UTC${z.offset})`, z.name)))));
+}
+
+async function loadSettings(keepStatus) {
+  const j = (await api('GET', '/api/settings')).json;
+  owner = j.owner; canWrite = j.can_write; tokenRequired = j.token_required;
+  const mine = owner ? null : loadPrefs();
+  saved = mine ? { ...j.settings, ...mine.values } : j.settings;
+  const res = j.resolved;
+  place = owner ? { lat: res.lat, lon: res.lon, tz: res.timezone, cn: res.city_name, stop: res.stop.code, lines: (j.settings.lines || '').replace(/\s+/g, ''), hol: j.settings.holidays, wm: j.settings.weather_model }
+                : (mine ? mine.place : null);
+  fillForm(saved); tzTouched = false; applyI18n(); updateButtons();
+  $('photoBox').hidden = !(owner && canWrite); if (!$('photoBox').hidden) loadPhotos();
+  const st = res.stop; if (!mine && st && st.name) { setMsg('stop', tr('stopIs', { name: st.name, code: st.code }), 'ok'); chips(st, j.settings.lines); }
+  const where = mine ? mine.place : { cn: res.city_name, lat: res.lat, lon: res.lon };
+  setMsg('city', `${where.cn} · ${(+where.lat).toFixed(3)}, ${(+where.lon).toFixed(3)}`, '');
+  (j.overridden || []).forEach(k => { const m = $('m_' + k); if (m && !m.textContent) setMsg(k, tr('overridden'), ''); });
+  if (!keepStatus) status(owner && !canWrite ? tr('readOnly') : '', owner && !canWrite ? 'err' : '');
+  loadTabs();
+  return j;
+}
+
+// ---------------- personal photos (token only) ----------------
+async function loadPhotos() {
+  const j = (await api('GET', '/api/photos')).json, list = $('phList');
+  list.replaceChildren(); $('phMsg').textContent = tr('ph_count') + ': ' + (j.photos || []).length;
+  (j.photos || []).forEach(p => {
+    const row = document.createElement('div'), name = document.createElement('span'), del = document.createElement('button');
+    row.style.cssText = 'display:flex; gap:8px; justify-content:space-between; font-size:12.5px; padding:3px 0';
+    name.textContent = p.name; name.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap';
+    del.type = 'button'; del.textContent = '✕'; del.className = 'btn danger'; del.style.cssText = 'padding:0 8px; height:22px';
+    del.onclick = async () => { await api('DELETE', '/api/photos/' + encodeURIComponent(p.name)); loadPhotos(); };
+    row.append(name, del); list.append(row);
+  });
+}
+async function uploadPhotos() {
+  const files = [...$('phFiles').files]; let done = 0;
+  for (const f of files) {
+    $('phMsg').textContent = `${tr('ph_sending')} ${++done}/${files.length}`;
+    const r = await api('PUT', '/api/photos/' + encodeURIComponent(f.name), f, true).catch(() => null);
+    if (!r || r.status !== 200) { $('phMsg').textContent = `${f.name}: ${(r && r.json.error) || tr('netErr')}`; return; }
+  }
+  $('phFiles').value = ''; loadPhotos();
+}
+
+// ---------------- over-the-air firmware ----------------
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleString(L().locale || 'en-GB') : '—';
+async function loadFw() {
+  const j = (await api('GET', `/api/firmware?device=${encodeURIComponent(DEVICE)}`)).json;
+  const stateMap = { private: ['', tr('fw_private')], none: ['', tr('fw_none')], pending: ['warn', tr('fw_pending')], up_to_date: ['ok', tr('fw_up')] };
+  const [cls, label] = stateMap[j.state];
+  $('fwState').replaceChildren(mk('span', { className: 'pill ' + cls, textContent: label }));
+  // the version string comes from the device, the metadata from the uploaded image: textContent only
+  const u = j.uploaded, d = j.device, kv = [[tr('fw_running'), d.running || tr('fw_unknown')]];
+  if (u) kv.push([tr('fw_uploaded'), u.sha], [tr('fw_size'), `${(u.size / 1024).toFixed(0)} KB`], [tr('fw_when'), fmtTime(u.uploaded_at)]);
+  kv.push([tr('fw_seen'), fmtTime(d.seen_at)]);
+  $('fwInfo').replaceChildren(...kv.flatMap(([k, v]) => [mk('dt', { textContent: k }), mk('dd', { textContent: v })]));
+}
+async function fwUpload() {
+  const f = $('fwFile').files[0]; if (!f) return status(tr('fw_pick'), 'err', 'fwStatus');
+  status(tr('checking'), '', 'fwStatus');
+  const r = await api('PUT', '/api/firmware', f, true).catch(() => null);
+  if (!r) return status(tr('netErr'), 'err', 'fwStatus');
+  if (r.status === 401) return status(tr('badToken'), 'err', 'fwStatus');
+  if (r.status === 403) return status(tr('readOnly'), 'err', 'fwStatus');
+  if (r.status === 422) return status(tr('fw_err_' + (r.json.error || 'size')) || r.json.error, 'err', 'fwStatus');
+  status(tr('fw_ok'), 'ok', 'fwStatus'); loadFw();
+}
+
+function selectTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.menu button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['view', 'settings', 'firmware'].forEach(n => $('pane-' + n).classList.toggle('on', n === name));
+  $('settingsBtns').style.display = name === 'settings' ? 'flex' : 'none';
+  if (name !== 'settings') status('');
+  if (name === 'firmware') loadFw();
+}
+
+async function init() {
+  cfg = await (await fetch('/api/config')).json();
+  $('pane-settings').addEventListener('submit', e => e.preventDefault());       // instead of onsubmit="return false" (CSP)
+  document.querySelectorAll('.menu button').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+  $('kLeft').onclick = () => step(-1); $('kRight').onclick = () => step(1); $('kRefresh').onclick = () => show(current);
+  $('hits').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.page) show(a.dataset.page); else step(+a.dataset.step); });
+  document.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'r' || e.key === 'Enter') show(current); else if (cfg.pages[+e.key - 1]) show(cfg.pages[+e.key - 1]);
+  });
+  $('mode').onchange = () => show(current);
+  $('bPhUpload').onclick = uploadPhotos;
+  $('bPhoto').onclick = () => { show('photo'); document.body.classList.remove('menu-open'); };
+  await loadTimezones();
+  await loadSettings();
+  ['f_language', 'f_temp_unit', 'f_wind_unit', 'f_pressure_unit'].forEach(id => $(id).addEventListener('change', () => {
+    show(current); if (id === 'f_language') loadTabs(); }));      // these are the device SCREEN language/units; the site language stays
+  $('f_timezone').addEventListener('change', () => { tzTouched = true; });
+  $('f_wake_times').addEventListener('input', localCheck);
+  $('f_token').addEventListener('change', async () => { await loadSettings(); if (activeTab === 'firmware') loadFw(); show(current); });
+  $('lineChips').addEventListener('click', e => { const l = e.target.dataset && e.target.dataset.l; if (!l) return;
+    const cur = $('f_lines').value.split(/[,;\s]+/).filter(Boolean); const i = cur.indexOf(l); if (i >= 0) cur.splice(i, 1); else cur.push(l);
+    $('f_lines').value = cur.join(', '); e.target.classList.toggle('on'); });
+  $('bCheck').onclick = () => doCheck(false); $('bSave').onclick = () => doCheck(true);
+  $('bReset').onclick = async () => { if (!confirm(tr('confirmReset'))) return;
+    if (!owner) { storePrefs(null); await loadSettings(true); status(tr('resetDone'), 'ok'); show(current); return; }
+    const r = await api('DELETE', '/api/settings').catch(() => null); if (!r) return status(tr('netErr'), 'err');
+    if (r.status === 401) return status(tr('badToken'), 'err');
+    await loadSettings(true); status(tr('resetDone'), 'ok'); show(current); };
+  $('bFwUpload').onclick = fwUpload;
+  $('bFwDelete').onclick = async () => { const r = await api('DELETE', '/api/firmware').catch(() => null);
+    if (!r) return status(tr('netErr'), 'err', 'fwStatus'); if (r.status === 401) return status(tr('badToken'), 'err', 'fwStatus');
+    status(tr('fw_removed'), 'ok', 'fwStatus'); loadFw(); };
+  $('uiLang').value = lang;
+  { let th = 'system'; try { th = localStorage.getItem('e1002_theme') || 'system'; } catch (e) {}
+    $('uiTheme').value = th;
+    $('uiTheme').addEventListener('change', () => {
+      const v = $('uiTheme').value;
+      if (v === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+      try { v === 'system' ? localStorage.removeItem('e1002_theme') : localStorage.setItem('e1002_theme', v); } catch (e) {}
+      syncThemeColor();
+    }); }
+  $('uiLang').addEventListener('change', () => { lang = $('uiLang').value; try { localStorage.setItem('e1002_ui_lang', lang); } catch (e) {}
+    applyI18n(); if (activeTab === 'firmware') loadFw(); $('info').textContent = ''; show(current); });
+  // compact mode: theme/language and the note move into the slide-out menu; swiping the picture flips tabs
+  { const MQ = matchMedia('(max-width:1100px), (display-mode: standalone), (display-mode: fullscreen)');
+    const relocate = () => { const side = document.querySelector('aside.side'), stage = document.querySelector('main.stage'),
+        tb = document.querySelector('.topbar'), dc = document.querySelector('.disclaimer');
+      if (MQ.matches) { side.insertBefore(tb, side.querySelector('.menu')); side.appendChild(dc); }
+      else { stage.insertBefore(tb, stage.firstChild); stage.insertBefore(dc, $('info').nextSibling); document.body.classList.remove('menu-open'); } };
+    MQ.addEventListener('change', relocate); relocate();
+    const menu = open => document.body.classList.toggle('menu-open', open);
+    $('burger').onclick = () => menu(true); $('scrim').onclick = () => menu(false); $('closeMenu').onclick = () => menu(false);
+    addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+    const el = $('screen'); let sx = 0, sy = 0, pid = null, swipedAt = 0;
+    el.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; pid = e.pointerId; });
+    el.addEventListener('pointerup', e => { if (pid !== e.pointerId) return; pid = null;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 1.6 * Math.abs(dy)) { swipedAt = Date.now(); step(dx < 0 ? 1 : -1); } });
+    el.addEventListener('pointercancel', () => { pid = null; });
+    el.addEventListener('click', e => { if (Date.now() - swipedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true); }
+  applyI18n();
+  selectTab('view');
+  // a link like /?page=bus&lang=en&tu=f opens exactly that screen (og.png draws the link preview the same way)
+  for (const [q, id] of [['lang', 'f_language'], ['tu', 'f_temp_unit'], ['wu', 'f_wind_unit'], ['pu', 'f_pressure_unit']]) {
+    const v = params.get(q), el = $(id);
+    if (v && el && [...el.options].some(o => o.value === v)) el.value = v;
+  }
+  show(cfgPages().includes(params.get('page')) ? params.get('page') : 'main');
+}
+const cfgPages = () => (cfg && cfg.pages) || ['main', 'bus', 'forecast', 'sensors', 'trends', 'calendar', 'night'];
+window.addEventListener('resize', () => { if ($('mode').value === 'html') show(current); });
+init();
+</script>
+</body></html>

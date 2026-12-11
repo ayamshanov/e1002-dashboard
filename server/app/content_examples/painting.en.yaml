@@ -1,0 +1,10 @@
+# Example only (CC0 / public domain). Put your own collection into $DATA_DIR/content.
+met436535:
+  title: Vincent van Gogh. Wheat Field with Cypresses, 1889
+  text: Painted at Saint-Rémy; you can see the wind in every stroke.
+met39799:
+  title: Katsushika Hokusai. The Great Wave, c. 1831
+  text: 'From “Thirty-six Views of Mount Fuji”: the mountain looks tiny beneath the wave.'
+met55736:
+  title: Katsushika Hokusai. Red Fuji, c. 1831
+  text: '“South Wind, Clear Sky”: at dawn in late summer the slopes turn red.'

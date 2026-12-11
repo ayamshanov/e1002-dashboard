@@ -171,9 +171,8 @@ e1002.example.com {
 1. Create a project and an **Application**: source *Git* (or *GitHub*) with your fork, branch `main`, build path `/server`,
    watch path `server/**`; build type *Dockerfile*; port **8000**.
 2. Add a **volume** mounted at `/data`, a **domain** with HTTPS (Let's Encrypt), and the **environment** from `server/.env.example`.
-3. For deploys on push, store the application's deploy webhook (*Deployments → Webhook URL*) as the repository secret
-   `DOKPLOY_DEPLOY_HOOK`: the CI's last job forwards each push to `main` there once all checks pass (Dokploy must be reachable
-   from GitHub at that URL). Without the secret the job does nothing.
+3. For deploys on push, add the application's deploy webhook (*Deployments → Webhook URL*) to the GitHub repository
+   (*Settings → Webhooks*, content type `application/json`, push events). Dokploy must be reachable from GitHub at that URL.
 4. To redeploy by hand and verify (runs tests, builds `origin/main`, waits, checks `/healthz` and the layout):
 
 ```bash

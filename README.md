@@ -168,9 +168,12 @@ e1002.example.com {
 
 ### Dokploy (what the author uses)
 
-1. Create a project and an **Application** (source: *Drop / Docker*, build type *Dockerfile*, port **8000**).
+1. Create a project and an **Application**: source *Git* (or *GitHub*) with your fork, branch `main`, build path `/server`,
+   watch path `server/**`; build type *Dockerfile*; port **8000**.
 2. Add a **volume** mounted at `/data`, a **domain** with HTTPS (Let's Encrypt), and the **environment** from `server/.env.example`.
-3. Deploy with the script (runs tests, uploads a zip, waits for the build, checks `/healthz` and the layout):
+3. For deploys on push, add the application's deploy webhook (*Deployments → Webhook URL*) to the GitHub repository
+   (*Settings → Webhooks*, content type `application/json`, push events). Dokploy must be reachable from GitHub at that URL.
+4. To redeploy by hand and verify (runs tests, builds `origin/main`, waits, checks `/healthz` and the layout):
 
 ```bash
 export DOKPLOY_URL=https://dokploy.example.com DOKPLOY_KEY=<api key> DOKPLOY_APP_ID=<application id> SERVICE_URL=https://e1002.example.com
@@ -365,7 +368,7 @@ server/
   Dockerfile, docker-compose.yml, .env.example, requirements*.txt
 firmware/          ESPHome config (e1002.yaml), C++ helpers (e1002.h), config.yaml, locales/, partitions.csv, secrets.example.yaml
 docs/              PROTOCOL.md (device <-> server), HARDWARE.md, screenshots/
-scripts/           deploy-dokploy.sh (Dokploy deploy), upload-content.sh (your photo-frame collections)
+scripts/           deploy-dokploy.sh (Dokploy redeploy + checks), upload-content.sh (your photo-frame collections)
 Makefile           setup / run / test / firmware / screenshots (`make help`)
 AGENTS.md          guide for AI coding agents (build, test, deploy, conventions)
 ```

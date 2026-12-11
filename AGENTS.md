@@ -106,11 +106,13 @@ After deploying, also run `make check-layout URL=https://<host> DEVICE=<id>` aga
 
 ## Deploying the server
 
-Production runs the `server/Dockerfile` image in Dokploy (any Docker host works, see README).
+Production runs the `server/Dockerfile` image in Dokploy (any Docker host works, see README). Dokploy builds straight from the
+GitHub repository (branch `main`, build path `/server`, watch path `server/**`): **a push to `main` that touches `server/**` deploys**
+through the repository's webhook; documentation-only commits do not. Nothing is uploaded by hand. To redeploy and verify:
 
 ```bash
 export DOKPLOY_URL=https://dokploy.example.com DOKPLOY_KEY=… DOKPLOY_APP_ID=… SERVICE_URL=https://e1002.example.com
-CHECK_DEVICE=e1002 ./scripts/deploy-dokploy.sh      # fast tests → zip → upload → wait for build → /healthz → layout check
+CHECK_DEVICE=e1002 ./scripts/deploy-dokploy.sh      # fast tests → build origin/main in Dokploy → /healthz → layout check
 ```
 
 - The app is configured by **ENV** in Dokploy (`API_TOKEN`, `PUBLIC_URL`, `LANGUAGE`, …, see `server/.env.example`).
@@ -135,7 +137,7 @@ CHECK_DEVICE=e1002 ./scripts/deploy-dokploy.sh      # fast tests → zip → upl
   the User-Agent — don't put the owner's contacts there without asking.
 - Persistent data lives in the `/data` volume: SQLite DB, cached GTFS zip, uploaded firmware. Never delete it casually.
 - **The container runs as the unprivileged user `app` (uid 10001).** The entrypoint (generated inside `server/Dockerfile`,
-  because `deploy-dokploy.sh` uploads a fixed list of files) starts as root only to `chown -R app:app /data` when something
+  so the image is self-contained in one file) starts as root only to `chown -R app:app /data` when something
   there is owned by someone else (volumes created by older root images), then drops privileges with `setpriv` and execs uvicorn.
   Chromium lives in `/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`). Don't write outside `/data` and `/tmp` at runtime.
   The base image is pinned by digest (`python:3.12-slim@sha256:…`; Dependabot bumps it).

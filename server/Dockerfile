@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 font
 # requirements.txt is a full lock (direct + transitive dependencies), see AGENTS.md
 COPY requirements.txt .
 RUN pip install -r requirements.txt && playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
-# Entrypoint (generated here rather than kept as a separate file: scripts/deploy-dokploy.sh uploads a fixed set of files).
+# Entrypoint (generated here rather than kept as a separate file, so the image is self-contained in the Dockerfile).
 # It starts as root for one reason only: to hand the /data volume to user app (older volumes were created while the
 # service ran as root: database, caches, firmware, collections). chown runs only if something is owned by someone else.
 # Then it drops privileges (setpriv from util-linux) and runs the service as app. Not started as root

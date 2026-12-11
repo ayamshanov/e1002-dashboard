@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Deploys the server to Dokploy: tests → zip → upload (source type "drop") → wait for the build → check /healthz → layout check.
+# Redeploys the server in Dokploy from the GitHub repository and checks the result:
+# tests → Dokploy builds `main` (server/Dockerfile) → wait for the build → check /healthz → layout check.
+#
+# Normally nothing needs to be run: a push to `main` that touches server/** triggers the build through the repository's
+# webhook. Use this script to redeploy by hand (for example after changing the environment) and to verify a deploy.
+# It never uploads code: Dokploy always builds what is on GitHub, so push first.
 #
 # Required environment variables:
 #   DOKPLOY_URL      panel address, e.g. https://dokploy.example.com   (no trailing slash)
@@ -14,28 +19,38 @@ cd "$(dirname "$0")/.."
 : "${DOKPLOY_URL:?}" "${DOKPLOY_KEY:?}" "${DOKPLOY_APP_ID:?}" "${SERVICE_URL:?}"
 URL="${DOKPLOY_URL%/}"
 
+app() {
+  curl -fsS -m 20 -H "x-api-key: $DOKPLOY_KEY" "$URL/api/application.one?applicationId=$DOKPLOY_APP_ID" \
+    | python3 -c "import sys, json; d = json.load(sys.stdin); $1"
+}
+
+src=$(app 'print(d.get("sourceType"))')
+[ "$src" = "git" ] || [ "$src" = "github" ] || {
+  echo "✗ the application's source is '$src', not the Git repository: set it in Dokploy (Provider → Git or GitHub, branch main, build path /server)"; exit 1; }
+
+git fetch -q origin main
+head=$(git rev-parse origin/main)
+[ "$(git rev-parse HEAD)" = "$head" ] || echo "! local HEAD differs from origin/main: deploying origin/main ${head:0:7} (push first if that is not what you want)"
+
 if [ "${SKIP_TESTS:-}" != "1" ]; then
   echo "▶ fast tests"; make test-fast
 fi
 
-ZIP="$(mktemp -t e1002-server).zip"
-trap 'rm -f "$ZIP"' EXIT
-(cd server && zip -qr "$ZIP" Dockerfile requirements.txt .dockerignore .env.example app \
-   -x "*/__pycache__/*" "*.pyc" ".DS_Store")
-echo "▶ archive $(du -h "$ZIP" | cut -f1), uploading"
-curl -fsS -m 180 -H "x-api-key: $DOKPLOY_KEY" -X POST "$URL/api/application.dropDeployment" \
-     -F "applicationId=$DOKPLOY_APP_ID" -F "zip=@$ZIP" >/dev/null
+echo "▶ deploying origin/main ${head:0:7}"
+curl -fsS -m 30 -H "x-api-key: $DOKPLOY_KEY" -H 'Content-Type: application/json' -X POST "$URL/api/application.deploy" \
+     -d "{\"applicationId\":\"$DOKPLOY_APP_ID\",\"title\":\"Manual deploy ${head:0:7}\"}" >/dev/null
 
 echo "▶ waiting for the build"
 sleep 20
 for _ in $(seq 1 60); do
-  st=$(curl -fsS -m 15 -H "x-api-key: $DOKPLOY_KEY" "$URL/api/application.one?applicationId=$DOKPLOY_APP_ID" \
-       | python3 -c 'import sys,json; print(json.load(sys.stdin).get("applicationStatus"))')
+  st=$(app 'print(d.get("applicationStatus"))')
   [ "$st" = "done" ] && break
   [ "$st" = "error" ] && { echo "✗ the build failed; see the deployment logs in Dokploy"; exit 1; }
   sleep 10
 done
 [ "$st" = "done" ] || { echo "✗ timed out waiting for the build"; exit 1; }
+built=$(app 'ds = sorted(d.get("deployments", []), key=lambda x: x["createdAt"]); print((ds[-1].get("description") or "") if ds else "")')
+case "$built" in *"$head"*) echo "✓ built ${head:0:7}" ;; *) echo "! the last deployment does not name ${head:0:7}: '$built'" ;; esac
 
 echo "▶ checking the service"
 for _ in $(seq 1 12); do

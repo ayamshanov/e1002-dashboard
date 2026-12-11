@@ -73,7 +73,7 @@ resolves for Linux:
 
 ```bash
 server/.venv/bin/pip install <pkg>==<ver> && make test                       # tests must pass on the new version
-cd server && uv pip compile requirements.txt --python-version 3.12 --python-platform x86_64-manylinux_2_28 --no-header --no-annotate
+cd server && uv pip compile requirements.txt --python-version 3.13 --python-platform x86_64-manylinux_2_28 --no-header --no-annotate
 #   → copy the resulting versions into the "transitive" section (same for pytest's deps in requirements-dev.txt)
 uvx pip-audit --strict -r requirements-dev.txt
 ```
@@ -140,7 +140,7 @@ CHECK_DEVICE=e1002 ./scripts/deploy-dokploy.sh      # fast tests → build origi
   so the image is self-contained in one file) starts as root only to `chown -R app:app /data` when something
   there is owned by someone else (volumes created by older root images), then drops privileges with `setpriv` and execs uvicorn.
   Chromium lives in `/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`). Don't write outside `/data` and `/tmp` at runtime.
-  The base image is pinned by digest (`python:3.12-slim@sha256:…`; Dependabot bumps it).
+  The base image is pinned by digest (`python:3.13-slim@sha256:…`; Dependabot bumps it; keep the CI `python-version` of the server and audit jobs equal to it).
 - uvicorn runs with `--proxy-headers` and `FORWARDED_ALLOW_IPS=*` (image ENV): the real client IP comes from the reverse proxy's
   `X-Forwarded-For` (Traefik in Dokploy). If the port is ever exposed without a proxy, set `FORWARDED_ALLOW_IPS` to the proxy address.
 - The service must be reachable at a **valid public HTTPS** URL: the firmware verifies certificates.

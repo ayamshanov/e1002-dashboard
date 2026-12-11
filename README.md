@@ -146,7 +146,7 @@ You need: a **Seeed reTerminal E1002**, a USB-C cable, a Wi-Fi network (**2.4 GH
 
 ## Deploying the server
 
-Requirements: a host with Docker (or Python 3.12 + Chromium), ~1 GB RAM, outbound internet (Open-Meteo, GTFS), a persistent volume for `/data`.
+Requirements: a host with Docker (or Python 3.12+ and Chromium; the image uses 3.13), ~1 GB RAM, outbound internet (Open-Meteo, GTFS), a persistent volume for `/data`.
 
 ### Docker / docker-compose
 

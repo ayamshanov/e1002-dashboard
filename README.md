@@ -339,7 +339,7 @@ make check-layout URL=https://your-host DEVICE=e1002     # same layout check aga
 - **`test_layout.py`** renders all seven tabs in every language × three unit sets × a range of data scenarios (normal, low battery, no sensors, no weather,
   transit down/empty, extreme values, very long names) and fails if any element leaves the 800×480 frame. The screen is a picture — clipped text cannot be fixed on the device.
 - **`test_protocol.py` / `test_render.py`** pin the device contract (`frames.bin` structure, colour codes, nibble order, RLE) with a reference decoder identical to the firmware's.
-- CI (`.github/workflows/ci.yml`) runs the suite and validates the firmware YAML on every push.
+- CI (`.github/workflows/ci.yml`) runs the suite (also inside the production Docker image) and validates the firmware YAML on every push.
 
 ## Troubleshooting
 

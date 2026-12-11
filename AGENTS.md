@@ -66,7 +66,8 @@ make help
 
 `server/requirements.txt` is a **full lock**: direct dependencies first, then every transitive one, all with `==`
 (the Docker image, CI and `make setup` install exactly this set; `requirements-dev.txt` adds pytest and its deps).
-Dependabot (`.github/dependabot.yml`) opens weekly PRs for pip, GitHub Actions and the base image; CI runs `pip-audit`.
+Dependabot (`.github/dependabot.yml`) opens weekly PRs for pip, GitHub Actions and the base image; CI runs `pip-audit` and the
+whole test suite inside the image built from `server/Dockerfile` (so a base-image or Python bump is tested as deployed).
 To bump by hand: change the direct pin, then refresh the transitive section for the image's Python and check that it still
 resolves for Linux:
 

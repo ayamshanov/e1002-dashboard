@@ -22,6 +22,21 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest
 
+  image:
+    name: server tests inside the production Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # the image exactly as deployed (base image, Python, system libraries, Chromium); tests are mounted, not baked in
+      - run: docker build -t e1002-server server
+      - name: pytest as the unprivileged user app, as in production
+        run: >
+          docker run --rm --user app -e PYTHONDONTWRITEBYTECODE=1
+          -v "$PWD/server/tests:/srv/tests:ro" -v "$PWD/server/pytest.ini:/srv/pytest.ini:ro"
+          -v "$PWD/server/requirements-dev.txt:/srv/requirements-dev.txt:ro"
+          e1002-server sh -c "pip install --user -r requirements-dev.txt && python -m pytest -p no:cacheprovider"
+
   audit:
     name: known vulnerabilities in pinned Python deps (pip-audit)
     runs-on: ubuntu-latest

@@ -34,7 +34,7 @@ jobs:
         run: >
           docker run --rm --user app -e PYTHONDONTWRITEBYTECODE=1
           -v "$PWD/server/tests:/srv/tests:ro" -v "$PWD/server/pytest.ini:/srv/pytest.ini:ro"
-          -v "$PWD/server/requirements-dev.txt:/srv/requirements-dev.txt:ro"
+          -v "$PWD/server/requirements-dev.txt:/srv/requirements-dev.txt:ro" -v "$PWD/firmware:/firmware:ro"
           e1002-server sh -c "pip install --user -r requirements-dev.txt && python -m pytest -p no:cacheprovider"
 
   audit:

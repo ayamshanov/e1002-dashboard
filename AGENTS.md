@@ -107,8 +107,10 @@ After deploying, also run `make check-layout URL=https://<host> DEVICE=<id>` aga
 ## Deploying the server
 
 Production runs the `server/Dockerfile` image in Dokploy (any Docker host works, see README). Dokploy builds straight from the
-GitHub repository (branch `main`, build path `/server`, watch path `server/**`): **a push to `main` that touches `server/**` deploys**
-through the repository's webhook; documentation-only commits do not. Nothing is uploaded by hand. To redeploy and verify:
+GitHub repository (branch `main`, build path `/server`, watch path `server/**`). **A push to `main` deploys only after every CI check
+is green**: the last CI job (`deploy`) forwards the push to the Dokploy deploy webhook (repository secret `DOKPLOY_DEPLOY_HOOK`),
+and Dokploy skips commits that do not touch `server/**`. There is no direct GitHub → Dokploy webhook (it would deploy before the
+tests). Nothing is uploaded by hand. To redeploy and verify:
 
 ```bash
 export DOKPLOY_URL=https://dokploy.example.com DOKPLOY_KEY=… DOKPLOY_APP_ID=… SERVICE_URL=https://e1002.example.com

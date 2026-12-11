@@ -2,8 +2,8 @@
 # Redeploys the server in Dokploy from the GitHub repository and checks the result:
 # tests → Dokploy builds `main` (server/Dockerfile) → wait for the build → check /healthz → layout check.
 #
-# Normally nothing needs to be run: a push to `main` that touches server/** triggers the build through the repository's
-# webhook. Use this script to redeploy by hand (for example after changing the environment) and to verify a deploy.
+# Normally nothing needs to be run: a push to `main` that touches server/** is deployed by the CI's last job once all
+# checks pass. Use this script to redeploy by hand (for example after changing the environment) and to verify a deploy.
 # It never uploads code: Dokploy always builds what is on GitHub, so push first.
 #
 # Required environment variables:

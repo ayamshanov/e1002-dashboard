@@ -1,5 +1,5 @@
 # Base image pinned by digest (reproducible build); the tag is kept for readability. Dependabot bumps it.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 # PLAYWRIGHT_BROWSERS_PATH: root installs Chromium into a shared directory, not root's ~/.cache, so that user app can see it.
 # FORWARDED_ALLOW_IPS (read by uvicorn): the service runs behind a reverse proxy, so X-Forwarded-For/-Proto are trusted (client IP for rate limits).
 #   If port 8000 is exposed without a proxy, set this to the proxy's address, otherwise clients can spoof their IP.

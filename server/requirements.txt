@@ -2,15 +2,15 @@
 # To update: see AGENTS.md, "Python dependencies". Dependabot opens weekly update PRs.
 
 # --- direct ---
-fastapi==0.167.0
-uvicorn[standard]==0.56.0
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
 httpx==0.29.0
 jinja2==3.1.6
 pillow==13.0.0
 astral==3.2
 playwright==1.66.0
 gtfs-realtime-bindings==3.0.0
-pyyaml==6.0.4
+pyyaml==6.0.5
 
 # --- transitive (pinned so that the image build is reproducible) ---
 annotated-doc==0.0.7
